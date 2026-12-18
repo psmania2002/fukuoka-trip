@@ -1,0 +1,2969 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>하카타 도보 중심 후쿠오카 여행 매니저 · 후쿠오카더들리</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8f7f4;
+      color: #1c1917;
+    }
+    .tab-active {
+      background-color: #1e293b;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+    }
+    .tab-inactive {
+      background-color: #ffffff;
+      color: #475569;
+      border: 1px solid #e2e8f0;
+    }
+    .tab-inactive:hover {
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .leaflet-container {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      z-index: 10;
+    }
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
+      font-weight: 700;
+      font-size: 12px;
+      color: #ffffff;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top App Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-stone-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-rose-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i data-lucide="compass" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">후쿠오카 도보 여행 매니저</h1>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-200">
+                <i data-lucide="bookmark" class="w-3 h-3"></i> 구글지도 3개 목록 연동 (하카타 맛집·Saved·더들리)
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 truncate" id="headerHotelSummary">기준 숙소: 호텔 닛코 후쿠오카 · 하카타역 도보 우선</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <!-- Global Party Size Filter -->
+          <div class="inline-flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200" role="group" aria-label="인원 구분">
+            <button type="button" data-party="all" class="party-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">전체</button>
+            <button type="button" data-party="1" class="party-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">1인</button>
+            <button type="button" data-party="2" class="party-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">2인</button>
+            <button type="button" data-party="4" class="party-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">4인</button>
+          </div>
+
+          <button type="button" id="openHotelModalBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 border border-stone-200 transition">
+            <i data-lucide="bed-double" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">숙소 설정</span>
+          </button>
+
+          <button type="button" id="openDataModalBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">저장/백업</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" aria-label="주요 메뉴">
+        <button type="button" data-tab="timetable" class="nav-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          <i data-lucide="calendar-clock" class="w-4 h-4"></i> 일정 타임테이블
+        </button>
+        <button type="button" data-tab="restaurants" class="nav-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          <i data-lucide="utensils" class="w-4 h-4"></i> 맛집 관리·비교
+          <span id="compareCountBadge" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] bg-rose-500 text-white hidden">0</span>
+        </button>
+        <button type="button" data-tab="saved" class="nav-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          <i data-lucide="star" class="w-4 h-4"></i> 저장 장소 비교추천
+        </button>
+        <button type="button" data-tab="map" class="nav-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          <i data-lucide="map-pin" class="w-4 h-4"></i> 지도·도보반경
+        </button>
+        <button type="button" data-tab="checklist" class="nav-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          <i data-lucide="check-square" class="w-4 h-4"></i> 예약·준비사항
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5">
+    <!-- Quick KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5" id="kpiStrip"></section>
+
+    <!-- TAB 1: TIMETABLE -->
+    <section id="view-timetable" class="tab-view space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-stone-200 shadow-sm">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar" id="dayTabsContainer"></div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="addDayBtn" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> 일차 추가
+          </button>
+          <button type="button" id="openScheduleModalBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">
+            <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> 일정 추가
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left: Timeline -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-stone-100 flex items-center justify-between gap-2 bg-stone-50/70">
+              <div>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900" id="activeDayHeading">Day 1</h2>
+                <p class="text-xs text-slate-500" id="activeDaySubtitle"></p>
+              </div>
+              <div class="text-right">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold" id="dayWalkSummary">
+                  총 도보 0분
+                </span>
+              </div>
+            </div>
+            <div class="p-4 space-y-2" id="timelineList"></div>
+          </div>
+        </div>
+
+        <!-- Right: Dynamic Route-Aware Candidate Recommendations -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <div class="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 uppercase tracking-wide">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 일정 연동 자동 재정렬
+                </div>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 mt-0.5">현재 동선 기준 추천 식당 후보</h3>
+                <p class="text-xs text-slate-500 mt-0.5" id="dynamicRecContext">마지막 일정 기준 도보 가까운 순으로 자동 계산됩니다.</p>
+              </div>
+              <select id="recCategorySelect" class="text-xs font-medium bg-stone-50 border border-stone-200 rounded-lg px-2 py-1.5 text-slate-700">
+                <option value="all">전체 장르</option>
+                <option value="스시·해산물">스시·해산물</option>
+                <option value="야키토리">야키토리</option>
+                <option value="야키니쿠">야키니쿠</option>
+                <option value="저장한 맛집·쇼핑">내 저장 장소</option>
+              </select>
+            </div>
+            <div class="space-y-2.5" id="dynamicRecList"></div>
+          </div>
+
+          <!-- Quick Party Mode Guide -->
+          <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm">
+            <div class="flex items-center gap-2 text-xs font-semibold text-amber-300 mb-1.5">
+              <i data-lucide="users" class="w-4 h-4"></i> 1인 · 2인 · 4인 동선 운영 팁
+            </div>
+            <p class="text-xs text-slate-200 leading-relaxed" id="partyTipText"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RESTAURANTS & COMPARISON -->
+    <section id="view-restaurants" class="tab-view hidden space-y-5">
+      <!-- Filter & Action Bar -->
+      <div class="bg-white p-4 rounded-2xl border border-stone-200 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" data-cat="all" class="cat-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">전체</button>
+            <button type="button" data-cat="스시·해산물" class="cat-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">스시·해산물</button>
+            <button type="button" data-cat="야키토리" class="cat-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">야키토리</button>
+            <button type="button" data-cat="야키니쿠" class="cat-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">야키니쿠</button>
+            <button type="button" data-cat="저장한 맛집·쇼핑" class="cat-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">저장한 맛집·쇼핑</button>
+          </div>
+          <button type="button" id="openRestaurantModalBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> 식당 직접 추가
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <div class="sm:col-span-2 relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input type="text" id="restSearchInput" placeholder="식당명, 주류(사케/생맥주), 메모 검색..." class="w-full pl-9 pr-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400" />
+          </div>
+          <select id="restAreaFilter" class="text-xs bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-slate-700">
+            <option value="all">모든 권역 / 저장목록</option>
+            <option value="하카타 도보권">하카타 도보권 (우선)</option>
+            <option value="텐진·다이묘">텐진·다이묘</option>
+            <option value="list:하카타 맛집">목록: 하카타 맛집</option>
+            <option value="list:Saved places">목록: Saved places</option>
+            <option value="list:후쿠오카더들리">목록: 후쿠오카더들리</option>
+          </select>
+          <select id="restSortSelect" class="text-xs bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-slate-700">
+            <option value="walk">숙소 도보 가까운 순</option>
+            <option value="cost_asc">예상 비용 낮은 순</option>
+            <option value="cost_desc">예상 비용 높은 순</option>
+            <option value="saved">내 저장 장소 우선</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Comparison Matrix -->
+      <div class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-stone-100 flex flex-wrap items-center justify-between gap-2 bg-stone-50/80">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">식당 후보 나란히 비교 (최대 4곳)</h2>
+            <p class="text-xs text-slate-500">아래 카드에서 '비교 담기'를 누르거나 프리셋 버튼으로 즉시 비교하세요.</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-preset="saved" class="preset-compare-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition">내 저장 장소</button>
+            <button type="button" data-preset="hakata_saved" class="preset-compare-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 transition">하카타 맛집 핵심</button>
+            <button type="button" data-preset="sushi" class="preset-compare-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 transition">하카타 스시·해산물</button>
+            <button type="button" data-preset="yakiniku" class="preset-compare-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 transition">야키니쿠</button>
+            <button type="button" data-preset="yakitori" class="preset-compare-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-200 transition">야키토리</button>
+            <button type="button" id="clearCompareBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-600 transition">초기화</button>
+          </div>
+        </div>
+        <div class="p-4 overflow-x-auto" id="comparisonMatrixContainer"></div>
+      </div>
+
+      <!-- Restaurant Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" id="restaurantCardsGrid"></div>
+    </section>
+
+    <!-- TAB 3: SAVED PLACES COMPARISON (후쿠오카더들리) -->
+    <section id="view-saved" class="tab-view hidden space-y-5">
+      <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-rose-900 text-white rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="max-w-2xl">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30 mb-2">
+              <i data-lucide="map-pinned" class="w-3.5 h-3.5"></i> 공유된 구글 지도 리스트 분석
+            </span>
+            <h2 class="text-lg sm:text-xl font-bold tracking-tight">구글 지도 저장목록 통합 비교추천 (하카타 맛집 · Saved places · 후쿠오카더들리)</h2>
+            <p class="text-xs sm:text-sm text-slate-200 mt-1.5 leading-relaxed">
+              내 구글 지도 <strong>'하카타 맛집'(17곳)</strong>, <strong>'Saved places'(후쿠오카 33곳)</strong>, <strong>'후쿠오카더들리'</strong> 저장 장소를 모두 중복 제거해 통합 연동했습니다. 하카타 도보권 스시·야키니쿠·모츠나베 핵심 후보와 텐진 묶음 코스를 한눈에 비교하고 바로 일정에 배치하세요.
+            </p>
+            <div class="flex items-center gap-1.5 flex-wrap mt-3" id="savedListFilterBar">
+              <button type="button" data-saved-list="all" class="saved-list-btn px-3 py-1 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 transition">전체 저장 장소</button>
+              <button type="button" data-saved-list="하카타 맛집" class="saved-list-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">하카타 맛집</button>
+              <button type="button" data-saved-list="Saved places" class="saved-list-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">Saved places</button>
+              <button type="button" data-saved-list="후쿠오카더들리" class="saved-list-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">후쿠오카더들리</button>
+            </div>
+          </div>
+          <button type="button" id="compareAllSavedBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400 hover:bg-amber-300 text-slate-950 transition shrink-0">
+            저장 식당 4곳 바로 비교하기
+          </button>
+        </div>
+      </div>
+
+      <!-- Strategic Comparison Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+          <div class="flex items-center gap-2 text-sm font-bold text-emerald-800 mb-2">
+            <i data-lucide="footprints" class="w-4 h-4"></i> 하카타역 도보권 저장 장소 (도보 1~14분)
+          </div>
+          <p class="text-xs text-slate-600 mb-3">숙소에서 지하통로·역사 직결로 비 오는 날이나 도착·출국 날에도 부담 없이 소화 가능합니다.</p>
+          <div class="space-y-2.5" id="savedHakataList"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+          <div class="flex items-center gap-2 text-sm font-bold text-indigo-800 mb-2">
+            <i data-lucide="train-front" class="w-4 h-4"></i> 텐진·다이묘권 저장 장소 (지하철 약 6분 + 도보)
+          </div>
+          <p class="text-xs text-slate-600 mb-3">하카타역에서 공항선으로 텐진/아카사카역 이동 후 한 번에 묶어 방문하면 왕복 시간을 절약할 수 있습니다.</p>
+          <div class="space-y-2.5" id="savedTenjinList"></div>
+        </div>
+      </div>
+
+      <!-- Head-to-Head Decision Box: Integrated Saved Lists Comparison -->
+      <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm space-y-3">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="scale" class="w-4 h-4 text-amber-600"></i> 저장목록 핵심 맞대결 비교 추천
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
+            <div class="font-bold text-rose-900 mb-1">야키니쿠: Yakiniku USHIO vs 타규</div>
+            <p class="text-slate-700 leading-relaxed"><strong>USHIO(★4.6)</strong>는 셰프 그릴링 카운터·와인 페어링이 강점인 프리미엄 코스(¥12,000~), <strong>타규 에키미나미점</strong>은 가성비 와규 갈비(¥4,500대)로 2~4인 캐주얼 저녁에 적합합니다.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200">
+            <div class="font-bold text-sky-900 mb-1">스시·해산물: 스시 소에지마 vs 오스시마치·우오가시</div>
+            <p class="text-slate-700 leading-relaxed"><strong>스시 소에지마(★4.6)</strong>는 8석 카운터 오마카세(사전예약 필수·1~2인), <strong>오스시마치(JP빌딩)·우오가시(하카타역 B1)</strong>는 도보 2~3분 가벼운 스시 런치/혼술에 유리합니다.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="font-bold text-emerald-900 mb-1">키스이마루 3지점 & 모츠나베 비교</div>
+            <p class="text-slate-700 leading-relaxed">키스이마루는 <strong>데이토스 아넥스점(★4.4)·하카타점(이치반가이)</strong>이 하카타 숙소 기준 최적이며, 모츠나베는 <strong>이치후지(독채·개인실)</strong> vs <strong>마에다야(런치·심야)</strong>로 선택하세요.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: INTERACTIVE MAP -->
+    <section id="view-map" class="tab-view hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-stone-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-bold text-slate-700">지도 표시:</span>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+            <input type="checkbox" id="mapShowRadius" checked class="rounded text-slate-900" /> 도보 10분 반경 (800m)
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+            <input type="checkbox" id="mapShowRoute" checked class="rounded text-slate-900" /> 선택 일차 동선 연결
+          </label>
+          <select id="mapDaySelect" class="text-xs bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1 text-slate-700"></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="centerHakataBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-800 transition">하카타역 중심</button>
+          <button type="button" id="fitAllMarkersBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">텐진 포함 전체 보기</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+          <div id="fukuokaMap" style="height: 460px; width: 100%;"></div>
+          <div class="px-4 py-2.5 bg-stone-50 border-t border-stone-200 flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-900 inline-block"></span> 숙소</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> 내 저장 장소</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-600 inline-block"></span> 스시·해산물</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-600 inline-block"></span> 야키토리</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> 야키니쿠</span>
+          </div>
+        </div>
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-stone-200 shadow-sm p-4 flex flex-col" style="max-height: 506px;">
+          <h3 class="text-sm font-bold text-slate-900 mb-2">숙소 기준 도보 거리 목록</h3>
+          <div class="overflow-y-auto space-y-2 pr-1 flex-1" id="mapPlaceList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: BOOKING & CHECKLIST -->
+    <section id="view-checklist" class="tab-view hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Bookings Tracker -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-stone-200 shadow-sm p-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">식당 예약 현황 관리</h2>
+              <p class="text-xs text-slate-500">상태 버튼을 클릭하면 타임테이블과 맛집 DB가 함께 업데이트됩니다.</p>
+            </div>
+            <span id="bookingProgressText" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800"></span>
+          </div>
+          <div class="space-y-2.5" id="bookingTrackerList"></div>
+        </div>
+
+        <!-- Prep Checklist -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-stone-200 shadow-sm p-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">여행 준비사항 체크리스트</h2>
+              <p class="text-xs text-slate-500" id="prepProgressText">0 / 0 완료</p>
+            </div>
+          </div>
+          <form id="addChecklistForm" class="flex gap-2 mb-3">
+            <select id="newCheckCategory" class="text-xs bg-stone-50 border border-stone-200 rounded-xl px-2 py-2 text-slate-700">
+              <option value="예약">예약</option>
+              <option value="이동·통신">이동·통신</option>
+              <option value="결제·환전">결제·환전</option>
+              <option value="준비물">준비물</option>
+            </select>
+            <input type="text" id="newCheckText" placeholder="새 준비사항 입력..." class="flex-1 text-xs bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-400" required />
+            <button type="submit" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">추가</button>
+          </form>
+          <div class="space-y-2 max-h-[420px] overflow-y-auto pr-1" id="prepChecklistContainer"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: Add / Edit Schedule Item -->
+  <div id="scheduleModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-stone-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900" id="scheduleModalTitle">일정 추가</h3>
+        <button type="button" data-close-modal="scheduleModal" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="scheduleForm" class="space-y-3">
+        <input type="hidden" id="schedEditId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">시간</label>
+            <input type="time" id="schedTime" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">인원 구분</label>
+            <select id="schedParty" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="1">1인 (혼밥·자유)</option>
+              <option value="2">2인</option>
+              <option value="4">4인</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">연동 식당/장소 선택 (선택 시 좌표·도보 자동계산)</label>
+          <select id="schedPlaceId" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">일정 제목</label>
+          <input type="text" id="schedTitle" required placeholder="예: 스시사카바 사시스 점심" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">유형</label>
+            <select id="schedCategory" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="식사">식사</option>
+              <option value="쇼핑">쇼핑</option>
+              <option value="숙소">숙소</option>
+              <option value="이동">이동</option>
+              <option value="관광">관광</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">예약 상태</label>
+            <select id="schedBookingStatus" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="예약필요">예약필요</option>
+              <option value="예약완료">예약완료</option>
+              <option value="현장대기">현장대기</option>
+              <option value="불필요">불필요</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">메모 (추천 메뉴, 웨이팅 팁 등)</label>
+          <textarea id="schedMemo" rows="2" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" placeholder="예: 오픈 15분 전 대기 권장, 생맥주+사케 주문"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="scheduleModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Restaurant -->
+  <div id="restaurantModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-xl border border-stone-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900" id="restModalTitle">식당 추가 / 수정</h3>
+        <button type="button" data-close-modal="restaurantModal" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="restaurantForm" class="space-y-3">
+        <input type="hidden" id="restEditId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">식당/장소명 *</label>
+            <input type="text" id="restName" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">카테고리</label>
+            <select id="restCategory" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="스시·해산물">스시·해산물</option>
+              <option value="야키토리">야키토리</option>
+              <option value="야키니쿠">야키니쿠</option>
+              <option value="저장한 맛집·쇼핑">저장한 맛집·쇼핑</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">권역</label>
+            <select id="restArea" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="하카타 도보권">하카타 도보권</option>
+              <option value="텐진·다이묘">텐진·다이묘</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">영업시간</label>
+            <input type="text" id="restHours" placeholder="예: 11:00-23:00" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">예약 가능 여부</label>
+            <select id="restBookable" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="온라인 예약 가능">온라인 예약 가능</option>
+              <option value="사전예약 권장">사전예약 권장</option>
+              <option value="현장대기(예약불가)">현장대기(예약불가)</option>
+              <option value="예약불필요">예약불필요</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">예약 진행 상태</label>
+            <select id="restBookingStatus" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="예약필요">예약필요</option>
+              <option value="예약완료">예약완료</option>
+              <option value="현장대기">현장대기</option>
+              <option value="불필요">불필요</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">1인 예상 비용 (¥)</label>
+            <input type="number" id="restCost" min="0" step="500" value="3000" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">온라인 예약 / 정보 링크 (URL)</label>
+          <input type="url" id="restBookingUrl" placeholder="https://..." class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">주류 선택지 (사케·생맥주·하이볼·와인 등)</label>
+          <input type="text" id="restDrinks" placeholder="예: 규슈 지역 사케, 생맥주, 하이볼" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">적합 인원</label>
+            <div class="flex items-center gap-3 py-2 text-xs">
+              <label class="inline-flex items-center gap-1"><input type="checkbox" id="restParty1" checked /> 1인</label>
+              <label class="inline-flex items-center gap-1"><input type="checkbox" id="restParty2" checked /> 2인</label>
+              <label class="inline-flex items-center gap-1"><input type="checkbox" id="restParty4" checked /> 4인</label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">위도 (Latitude)</label>
+            <input type="number" step="0.0001" id="restLat" value="33.5900" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">경도 (Longitude)</label>
+            <input type="number" step="0.0001" id="restLng" value="130.4200" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">메모 / 특징</label>
+          <textarea id="restMemo" rows="2" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800">
+            <input type="checkbox" id="restSavedFlag" /> 내 저장 장소(후쿠오카더들리)로 표시
+          </label>
+          <div class="flex gap-2">
+            <button type="button" data-close-modal="restaurantModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">취소</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Hotel Settings -->
+  <div id="hotelModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-stone-200">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900">기준 숙소 변경</h3>
+        <button type="button" data-close-modal="hotelModal" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-500 mb-3">숙소를 변경하면 모든 식당의 도보 이동시간과 지도 반경이 즉시 다시 계산됩니다.</p>
+      <div class="space-y-2 mb-4">
+        <button type="button" data-hotel-preset="nikko" class="hotel-preset-btn w-full text-left p-3 rounded-xl border border-stone-200 hover:border-slate-900 transition">
+          <div class="text-xs font-bold text-slate-900">호텔 닛코 후쿠오카 (하카타구치 지하연결)</div>
+          <div class="text-[11px] text-slate-500">博多駅前 2-18-25 · 하카타역 도보 3분</div>
+        </button>
+        <button type="button" data-hotel-preset="miyako" class="hotel-preset-btn w-full text-left p-3 rounded-xl border border-stone-200 hover:border-slate-900 transition">
+          <div class="text-xs font-bold text-slate-900">미야코 호텔 하카타 (치쿠시구치 직결)</div>
+          <div class="text-[11px] text-slate-500">博多駅東 2-1-1 · 하카타역 도보 1분 · 우오쿠라 2층 위치</div>
+        </button>
+      </div>
+      <form id="customHotelForm" class="space-y-2.5 border-t border-stone-100 pt-3">
+        <div class="text-xs font-bold text-slate-800">직접 숙소 입력</div>
+        <input type="text" id="customHotelName" placeholder="숙소 이름" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+        <div class="grid grid-cols-2 gap-2">
+          <input type="number" step="0.0001" id="customHotelLat" placeholder="위도 (예: 33.5900)" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          <input type="number" step="0.0001" id="customHotelLng" placeholder="경도 (예: 130.4200)" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+        </div>
+        <button type="submit" class="w-full py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">이 숙소로 적용</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Data Export / Import / Reset -->
+  <div id="dataModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-stone-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">여행 데이터 저장 · 공유</h3>
+        <button type="button" data-close-modal="dataModal" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-2">
+        <label class="block text-xs font-semibold text-slate-700">적용 환율 (100엔당 원화)</label>
+        <div class="flex gap-2">
+          <input type="number" id="jpyRateInput" min="700" max="1300" step="10" class="flex-1 text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          <button type="button" id="saveRateBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white">환율 적용</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100">
+        <button type="button" id="exportJsonBtn" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> JSON 백업
+        </button>
+        <label class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white cursor-pointer">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> JSON 불러오기
+          <input type="file" id="importJsonInput" accept=".json" class="hidden" />
+        </label>
+      </div>
+      <div class="pt-2 border-t border-stone-100">
+        <button type="button" id="resetDefaultBtn" class="w-full py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">
+          초기 데이터로 복원
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg transition"></div>
+
+  <script>
+    const STORAGE_KEY = 'fukuoka_dudley_trip_v2';
+
+    const DEFAULT_STATE = {
+      activeTab: 'timetable',
+      activeDayId: 'day1',
+      partyFilter: 'all',
+      jpyRate: 920,
+      compareIds: ['r_kisuimaru_hakata', 'r_sashisu', 'r_uokura', 'r_samurai'],
+      hotel: {
+        id: 'hotel_nikko',
+        name: '호텔 닛코 후쿠오카',
+        address: '福岡県福岡市博多区博多駅前 2-18-25',
+        lat: 33.5919,
+        lng: 130.4169
+      },
+      restaurants: [
+        {
+                "id": "r_kisuimaru_hakata",
+                "name": "키스이마루 하카타 데이토스 아넥스점",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.4 (362+)",
+                "hours": "07:30-23:00 (조식 07:30-10:30 / 이자카야 10:30-23:00)",
+                "openStart": 7.5,
+                "openEnd": 23,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJd6QQLKeRQTURwkQAb-VCGy4",
+                "costJpy": 1500,
+                "drinks": "생맥주, 규슈 사케(니혼슈), 하이볼, 소주",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.590878,
+                "lng": 130.421626,
+                "memo": "치쿠시구치 바로 앞. 명란 무제한 조식과 해산물 덮밥·이자카야 모두 훌륭해 텐진점보다 동선 유리."
+        },
+        {
+                "id": "r_kisuimaru_ichibangai",
+                "name": "키스이마루 하카타점 (하카타 이치반가이 B1F)",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.2 (1,388)",
+                "hours": "07:30-10:00 / 10:30-23:00",
+                "openStart": 7.5,
+                "openEnd": 23,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJFcughsGRQTUR6AgThNmY0ec",
+                "costJpy": 1500,
+                "drinks": "생맥주, 사케(니혼슈), 하이볼",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.590488,
+                "lng": 130.419995,
+                "memo": "하카타역 지하 이치반가이 직결. 데이토스 아넥스점 대기 길 때 대안으로 바로 이동 가능."
+        },
+        {
+                "id": "r_ushi_yakiniku",
+                "name": "Yakiniku USHIO (赤身焼肉 USHIO)",
+                "category": "야키니쿠",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.6 (289)",
+                "hours": "평일 17:30-24:00 / 주말 17:00-23:30",
+                "openStart": 17,
+                "openEnd": 24,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://autoreserve.com/en/restaurants/5S5aJj31zAx2n3wErS9A",
+                "costJpy": 12000,
+                "drinks": "프랑스 와인, 규슈 소주, 사케, 하이볼, 생맥주",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.582703,
+                "lng": 130.422195,
+                "memo": "타베로그 백명점 적신(살코기) 와규 야키니쿠. 셰프가 구워주는 카운터 코스(¥16,500) 및 반개실 완비."
+        },
+        {
+                "id": "r_tagyu",
+                "name": "야키니쿠 타규 하카타에키미나미점",
+                "category": "야키니쿠",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.3+",
+                "hours": "17:30-23:00 확인 (저녁 영업 중심)",
+                "openStart": 17.5,
+                "openEnd": 23,
+                "bookable": "사전예약 권장",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJDaOyqreRQTURP2EiOFIuDzs",
+                "costJpy": 4500,
+                "drinks": "생맥주, 하이볼, 소주, 사케",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.585645,
+                "lng": 130.423746,
+                "memo": "하카타역 도보 8분. 가성비 최강 와규 상갈비(죠카루비)로 유명한 현지 인기 야키니쿠."
+        },
+        {
+                "id": "r_soejima",
+                "name": "스시 소에지마 (鮨 そえ島)",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.6 (126)",
+                "hours": "화~토 17:30-22:30 / 일 17:30-21:00 (월 휴무)",
+                "openStart": 17.5,
+                "openEnd": 22.5,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://omakaseje.com/ko/restaurants/xw326145",
+                "costJpy": 17000,
+                "drinks": "엄선 사케(니혼슈) 페어링, 생맥주, 소주",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.580139,
+                "lng": 130.41875,
+                "memo": "미노시마 8석 카운터 정통 스시 오마카세. 하카타역 도보 약 14분(택시 5분). 사전 예약 필수."
+        },
+        {
+                "id": "r_uogashi",
+                "name": "하카타 우오가시 (하카타역 B1)",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.2+",
+                "hours": "11:00-22:00 확인",
+                "openStart": 11,
+                "openEnd": 22,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJh5KwdciRQTUReuxg1kajAfM",
+                "costJpy": 2500,
+                "drinks": "생맥주, 사케, 하이볼",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.59045,
+                "lng": 130.419861,
+                "memo": "하카타역 지하 직결 회전·카운터 스시. 도보 접근성 최상, 가벼운 1~2인 스시 런치 추천."
+        },
+        {
+                "id": "r_osushimachi",
+                "name": "博多オスシマチ JP博多ビル店 (오스시마치)",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.2+",
+                "hours": "11:00-23:00 확인",
+                "openStart": 11,
+                "openEnd": 23,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJsdGm9lqRQTURTOIahN6Y4Fo",
+                "costJpy": 3500,
+                "drinks": "사케(니혼슈), 생맥주, 하이볼, 사와",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.588176,
+                "lng": 130.418998,
+                "memo": "JP 하카타 빌딩 2층. 사시스와 바로 인접해 대기 상황 보고 대체 방문하기 좋은 스시 이자카야."
+        },
+        {
+                "id": "r_torinchi",
+                "name": "토린치 하카타역 치쿠시구치점",
+                "category": "야키토리",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.3+",
+                "hours": "17:00-24:00 확인",
+                "openStart": 17,
+                "openEnd": 24,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJBf9WmMKRQTUR1MYwBtJE6uw",
+                "costJpy": 3500,
+                "drinks": "생맥주, 하이볼, 사케, 소주",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.588737,
+                "lng": 130.423258,
+                "memo": "치쿠시구치 도보 3분 야키토리·닭요리 전문 이자카야. 늦은 저녁 2차·4인 테이블 모두 편리."
+        },
+        {
+                "id": "r_imahan",
+                "name": "닌교초이마한 하카타점 (JR하카타시티 9F)",
+                "category": "야키니쿠",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.5+",
+                "hours": "11:00-22:00",
+                "openStart": 11,
+                "openEnd": 22,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJBVmI6seRQTURtmFXqdZSsKU",
+                "costJpy": 10000,
+                "drinks": "프리미엄 사케, 와인, 생맥주",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.590002,
+                "lng": 130.41973,
+                "memo": "JR 하카타시티 9층 직결 스키야키·샤브샤브 명가. 2인·4인 격식 있는 식사에 최적."
+        },
+        {
+                "id": "r_ichifuji",
+                "name": "모츠나베 이치후지 하카타점",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.6 (3,713)",
+                "hours": "월~목·일 17:00-23:00 / 금·토 17:00-23:30",
+                "openStart": 17,
+                "openEnd": 23,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://autoreserve.com/ko/restaurants/JxWiJpqd5wrv33QrHPKB",
+                "costJpy": 5000,
+                "drinks": "규슈 소주, 사케, 생맥주, 하이볼",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.590323,
+                "lng": 130.416589,
+                "memo": "하카타구치 도보 3분 독채 매장(1~3F), 개인실 완비. 미소 모츠나베가 대표 메뉴."
+        },
+        {
+                "id": "r_maedaya_hakata",
+                "name": "하카타 모츠나베 마에다야 하카타점",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.5 (2,236)",
+                "hours": "11:00-14:30 / 17:00-24:00",
+                "openStart": 11,
+                "openEnd": 24,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ411Gz7iRQTURMJ2myXqkUbo",
+                "costJpy": 4500,
+                "drinks": "생맥주, 소주, 하이볼, 사케",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.58919,
+                "lng": 130.416474,
+                "memo": "하카타에키마에 위치(호텔 닛코 인근). 점심 영업과 심야 영업 모두 지원."
+        },
+        {
+                "id": "r_maedaya_honten",
+                "name": "모츠나베 마에다야 (하카타에키히가시 총본점)",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.7 (2,372)",
+                "hours": "평일 17:00-24:00 / 주말 11:00-14:30, 17:00-24:00",
+                "openStart": 17,
+                "openEnd": 24,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJYRmhcLWRQTURaABumvjNF8w",
+                "costJpy": 4500,
+                "drinks": "생맥주, 소주, 하이볼, 사케",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.587761,
+                "lng": 130.425476,
+                "memo": "치쿠시구치 도보 7분 마에다야 본점. 평점 4.7, 고마사바와 와규 모츠나베 조합 인기."
+        },
+        {
+                "id": "r_yoshizuka",
+                "name": "요시즈카 우나기야 (나카스)",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.4 (9,581)",
+                "hours": "10:00-21:00 (수요일 휴무)",
+                "openStart": 10,
+                "openEnd": 21,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://autoreserve.com/ko/restaurants/2k6MFFEfoLfEE6HVXBRe",
+                "costJpy": 4500,
+                "drinks": "사케(니혼슈), 생맥주",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.592607,
+                "lng": 130.408956,
+                "memo": "후쿠오카 대표 150년 장어구이 노포. 하카타역에서 도보 12분(택시 5분), 수요일 휴무 주의."
+        },
+        {
+                "id": "r_unagitoku",
+                "name": "우나기 도쿠 (하카타역)",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.2+",
+                "hours": "11:00-22:00 확인",
+                "openStart": 11,
+                "openEnd": 22,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJBVmI6seRQTURucf2oSRpXO8",
+                "costJpy": 4000,
+                "drinks": "사케, 생맥주",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.590443,
+                "lng": 130.420045,
+                "memo": "하카타역 직결 장어덮밥(히츠마부시). 요시즈카 우나기야 휴무/대기 시 훌륭한 대안."
+        },
+        {
+                "id": "r_shoboan",
+                "name": "멘타이요리 하카타 쇼보안 명란덮밥 (9F)",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.3+",
+                "hours": "11:00-22:00 확인",
+                "openStart": 11,
+                "openEnd": 22,
+                "bookable": "사전예약 권장",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJd7477seRQTURKpkePiZLY-I",
+                "costJpy": 2500,
+                "drinks": "사케, 생맥주",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.589968,
+                "lng": 130.42005,
+                "memo": "3개 저장목록 모두에 저장된 핵심 맛집! JR 하카타시티 9F, 명란 덮밥·정식 전문."
+        },
+        {
+                "id": "r_ebinoya",
+                "name": "天麩羅 えびのや KITTE博多店 (에비노야)",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.1+",
+                "hours": "11:00-22:00 확인",
+                "openStart": 11,
+                "openEnd": 22,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJUTBjhomRQTURkpIkFqokzS8",
+                "costJpy": 2000,
+                "drinks": "생맥주, 하이볼",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.588835,
+                "lng": 130.419296,
+                "memo": "KITTE 하카타 10F 텐푸라 전문점(명란 무제한 제공으로 유명)."
+        },
+        {
+                "id": "r_tenichi",
+                "name": "텐이치 하카타점 (JR하카타시티 9F)",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.1+",
+                "hours": "11:00-22:00 확인",
+                "openStart": 11,
+                "openEnd": 22,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJBVmI6seRQTUR6WXcfO-lS-g",
+                "costJpy": 6000,
+                "drinks": "사케, 화이트와인, 생맥주",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.589906,
+                "lng": 130.419716,
+                "memo": "JR 하카타시티 9F 고급 카운터 텐푸라. 조용한 점심·저녁 식사에 적합."
+        },
+        {
+                "id": "r_nasubi",
+                "name": "텐푸라 나스비 (하루요시)",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.4+",
+                "hours": "17:00-23:00 확인",
+                "openStart": 17,
+                "openEnd": 23,
+                "bookable": "사전예약 권장",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJGw1qm-WRQTURwTpfbQ94BNQ",
+                "costJpy": 3500,
+                "drinks": "사케, 생맥주, 소주",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.585554,
+                "lng": 130.407206,
+                "memo": "하루요시 위치(캐널시티 인근). 카운터에서 바로 튀겨주는 텐푸라 이자카야."
+        },
+        {
+                "id": "r_ikkousha",
+                "name": "하카타 잇코샤 본점",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.1+",
+                "hours": "11:00-23:30 (일 11:00-21:00)",
+                "openStart": 11,
+                "openEnd": 23.5,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJUR_XzPiRQTURld2g_9CGqto",
+                "costJpy": 1200,
+                "drinks": "생맥주",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.588218,
+                "lng": 130.417054,
+                "memo": "하카타에키마에 거품 돈코츠 라멘 총본점. 1인 빠른 식사나 해장 라멘으로 추천."
+        },
+        {
+                "id": "r_issou",
+                "name": "하카타 잇소우 본점",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.2+",
+                "hours": "11:00-24:00",
+                "openStart": 11,
+                "openEnd": 24,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJAQDdFLaRQTURIXKdwYPcIdA",
+                "costJpy": 1200,
+                "drinks": "생맥주",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.586378,
+                "lng": 130.4251,
+                "memo": "하카타에키히가시 진한 카푸치노 돈코츠 라멘 본점. 웨이팅 긴 편이라 오픈 직후·늦은 밤 추천."
+        },
+        {
+                "id": "r_nitten",
+                "name": "にってん (닛텐 · 하카타에키마에)",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "하카타 맛집",
+                        "Saved places"
+                ],
+                "rating": "4.3+",
+                "hours": "17:00-23:00 확인",
+                "openStart": 17,
+                "openEnd": 23,
+                "bookable": "사전예약 권장",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ0T7_nsCRQTURLdaxJpmuuLE",
+                "costJpy": 3500,
+                "drinks": "사케, 생맥주, 소주",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.591721,
+                "lng": 130.41452,
+                "memo": "호텔 닛코에서 도보 3분 거리(하카타에키마에 2-9-28)."
+        },
+        {
+                "id": "r_keika",
+                "name": "薪焼きともつ鍋 桂香-KEIKA- 博多西中洲",
+                "category": "야키니쿠",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.5+",
+                "hours": "17:00-23:00 확인",
+                "openStart": 17,
+                "openEnd": 23,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJRYhj9iWRQTURfw0Gr6kVXko",
+                "costJpy": 7000,
+                "drinks": "와인, 사케, 생맥주, 하이볼",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.590062,
+                "lng": 130.405622,
+                "memo": "니시나카스 장작구이 & 모츠나베 분위기 맛집. 2인·4인 저녁 데이트/모임 추천."
+        },
+        {
+                "id": "r_ikura_hakata",
+                "name": "이쿠라 하카타점 (함바그·오므라이스)",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.4+",
+                "hours": "11:30-15:00 / 17:00-21:00 확인",
+                "openStart": 11.5,
+                "openEnd": 21,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ_QTFQXqRQTURvX2aemXQ24M",
+                "costJpy": 2500,
+                "drinks": "생맥주, 하이볼",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.590083,
+                "lng": 130.41418,
+                "memo": "호텔 닛코에서 도보 4분. 철판 함바그·오므라이스 인기 맛집."
+        },
+        {
+                "id": "r_ebisuya",
+                "name": "에비스야 우동 하카타스미요시텐",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.3+",
+                "hours": "11:00-18:00 확인",
+                "openStart": 11,
+                "openEnd": 18,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJAxxqc76RQTURvuKUNCh8nlg",
+                "costJpy": 1200,
+                "drinks": "생맥주",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.588078,
+                "lng": 130.412517,
+                "memo": "스미요시 갈비붓카케 우동 유명 맛집. 캐널시티·하카타역 도보 이동 중 점심 추천."
+        },
+        {
+                "id": "r_taiheikaku",
+                "name": "타이헤이카쿠 마잉 하카타점",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.2+",
+                "hours": "10:00-21:00 확인",
+                "openStart": 10,
+                "openEnd": 21,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "불필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJFej9a0ORQTURgyPt04tvvSw",
+                "costJpy": 1500,
+                "drinks": "생맥주",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.591114,
+                "lng": 130.420659,
+                "memo": "하카타역 마잉 내부. 돼지만두(부타만) 간식·테이크아웃으로 인기."
+        },
+        {
+                "id": "r_ninoni",
+                "name": "Gyozaya Ni-no-ni (교자야 니노니 하카타역 지하가)",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.5 (1,365)",
+                "hours": "평일 11:00-22:00 / 주말 10:00-22:00",
+                "openStart": 11,
+                "openEnd": 22,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.ninoni.jp/",
+                "costJpy": 1500,
+                "drinks": "프리미엄 몰츠 생맥주, 하이볼, 사와 (해피아워 할인)",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.591118,
+                "lng": 130.418888,
+                "memo": "하카타역 지하가 직결. 오토시 없고 QR 주문 편리. 17시 해피아워 혼잡, 18시 전후 대기 짧음."
+        },
+        {
+                "id": "r_hankyu",
+                "name": "한큐 하카타 (Hakata Hankyu)",
+                "category": "저장한 맛집·쇼핑",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.1 (9,150)",
+                "hours": "10:00-20:00",
+                "openStart": 10,
+                "openEnd": 20,
+                "bookable": "예약불필요",
+                "bookingStatus": "불필요",
+                "bookingUrl": "https://global.hankyu-hanshin-dept.co.jp/store/hakata/",
+                "costJpy": 3000,
+                "drinks": "지하1층 사케·디저트 식품관 쇼핑",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.589364,
+                "lng": 130.419838,
+                "memo": "하카타역 직결 백화점. B1 식품관 우마치카에서 지역 한정 디저트·사케 구매 추천."
+        },
+        {
+                "id": "r_samurai",
+                "name": "和牛ひつまぶし SAMURAI (와규 히츠마부시 사무라이)",
+                "category": "야키니쿠",
+                "area": "텐진·다이묘",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.9 (1,049)",
+                "hours": "11:00-20:00 (런치 11:00-15:00 / 디너 17:00-22:00 확인)",
+                "openStart": 11,
+                "openEnd": 20,
+                "bookable": "사전예약 권장",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://autoreserve.com/ja/restaurants/qVc5pYoYtfHqAWkNYkt8",
+                "costJpy": 3500,
+                "drinks": "생맥주, 하이볼, 사케",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.588501,
+                "lng": 130.393812,
+                "memo": "다이묘 위치(아카사카역 도보 4분). A5 와규 히츠마부시 전문, 1시간 이용제. KOMEHYO와 묶어 방문 추천."
+        },
+        {
+                "id": "r_komehyo",
+                "name": "KOMEHYO FUKUOKA TENJIN",
+                "category": "저장한 맛집·쇼핑",
+                "area": "텐진·다이묘",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.9 (432)",
+                "hours": "11:00-20:00",
+                "openStart": 11,
+                "openEnd": 20,
+                "bookable": "예약불필요",
+                "bookingStatus": "불필요",
+                "bookingUrl": "https://komehyo.jp/kaitori/shop/tenjin?wovn=en",
+                "costJpy": 0,
+                "drinks": "해당 없음 (빈티지·명품 쇼핑)",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.58855,
+                "lng": 130.396308,
+                "memo": "텐진 다이묘 1-12-60. 와규 히츠마부시 SAMURAI에서 도보 4분 연계 동선 최적."
+        },
+        {
+                "id": "r_kisuimaru_tenjin",
+                "name": "하카타의명물요리 키스이마루 텐진점",
+                "category": "스시·해산물",
+                "area": "텐진·다이묘",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.0 (1,023)",
+                "hours": "07:30-22:30 (아침정식 LO 10:30)",
+                "openStart": 7.5,
+                "openEnd": 22.5,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "불필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ04qgsI-RQTURSFseMVV2idA",
+                "costJpy": 1500,
+                "drinks": "생맥주, 사케, 하이볼",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.590151,
+                "lng": 130.398851,
+                "memo": "솔라리아 스테이지 B2F. 하카타 숙소라면 데이토스 아넥스점·이치반가이점 이용이 효율적."
+        },
+        {
+                "id": "r_kiwamiya_parco",
+                "name": "키와미야 함바그 파르코 후쿠오카점",
+                "category": "야키니쿠",
+                "area": "텐진·다이묘",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.2+",
+                "hours": "11:00-22:00",
+                "openStart": 11,
+                "openEnd": 22,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJMzU4rY-RQTUR3m16M5cKyOY",
+                "costJpy": 2500,
+                "drinks": "생맥주, 하이볼",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.590618,
+                "lng": 130.398678,
+                "memo": "텐진 파르코 B1F 철판 와규 함바그. 하카타점보다 회전율·동선 비교해 선택."
+        },
+        {
+                "id": "r_komelab_nikulab",
+                "name": "赤坂明徳 米Lab 肉Lab (아카사카)",
+                "category": "야키니쿠",
+                "area": "텐진·다이묘",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리",
+                        "Saved places"
+                ],
+                "rating": "4.4+",
+                "hours": "11:30-15:00 / 17:00-22:00 확인",
+                "openStart": 11.5,
+                "openEnd": 22,
+                "bookable": "사전예약 권장",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJIZ8MAzCTQTURw-IU_crXdBw",
+                "costJpy": 4000,
+                "drinks": "사케, 생맥주, 하이볼",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.589032,
+                "lng": 130.389562,
+                "memo": "아카사카역 인근 솥밥(쌀)&와규 전문. SAMURAI 대안으로 텐진·다이묘 일정에 배치 가능."
+        },
+        {
+                "id": "r_ninoni_imaizumi",
+                "name": "교자야 니노니 (이마이즈미점)",
+                "category": "저장한 맛집·쇼핑",
+                "area": "텐진·다이묘",
+                "saved": true,
+                "savedLists": [
+                        "Saved places"
+                ],
+                "rating": "4.2 (334)",
+                "hours": "평일 17:00-23:00 / 토 15:00-23:30 / 일 15:00-22:00",
+                "openStart": 17,
+                "openEnd": 23,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "불필요",
+                "bookingUrl": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJawFWAoSRQTURKBc79gqlT8E",
+                "costJpy": 1500,
+                "drinks": "생맥주, 하이볼, 사와",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.585318,
+                "lng": 130.395739,
+                "memo": "텐진 이마이즈미 지점. 하카타역 지하가점이 숙소 도보권이라 우선 추천."
+        },
+        {
+                "id": "r_sashisu",
+                "name": "스시사카바 사시스 킷테하카타점",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": true,
+                "savedLists": [
+                        "후쿠오카더들리"
+                ],
+                "rating": "4.2 (1,204)",
+                "hours": "11:00-23:00 (푸드 LO 22:00)",
+                "openStart": 11,
+                "openEnd": 23,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://hakata.jp-kitte.jp/gb/shop.jsp?shopid=1410",
+                "costJpy": 3000,
+                "drinks": "레몬사와, 생맥주, 하이볼, 사케",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.588883,
+                "lng": 130.419151,
+                "memo": "KITTE 하카타 B1F. 브레이크타임 없음. 카운터 12석+테이블 16석으로 1인 혼술·2인 가성비 스시 최적."
+        },
+        {
+                "id": "r_uokura",
+                "name": "하카타 우오쿠라 (博多魚蔵 · 미야코호텔 2F)",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": false,
+                "savedLists": [],
+                "rating": "4.2 (788)",
+                "hours": "11:00-15:00 / 17:00-23:00",
+                "openStart": 11,
+                "openEnd": 23,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://savorjapan.com/search?prefecture_codes=40&township_codes=40902&sub_township_codes=22450&cuisine_codes=0119",
+                "costJpy": 8000,
+                "drinks": "규슈 프리미엄 사케(니혼슈) 페어링, 생맥주, 소주, 와인",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.59,
+                "lng": 130.4218,
+                "memo": "미야코호텔 2층. 활오징어·제철 사시미·스시 전문. 쾌적한 좌석과 사케 리스트가 뛰어나 2인·4인 저녁 추천."
+        },
+        {
+                "id": "r_yamanaka",
+                "name": "스시갓포 야마나카 (아뮤플라자 9F)",
+                "category": "스시·해산물",
+                "area": "하카타 도보권",
+                "saved": false,
+                "savedLists": [],
+                "rating": "3.8 (491)",
+                "hours": "11:00-14:30 / 17:00-21:30",
+                "openStart": 11,
+                "openEnd": 21.5,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.google.com/maps/search/?api=1&query=Sushi+Kappo+Yamanaka+Hakata",
+                "costJpy": 8000,
+                "drinks": "엄선된 사케(니혼슈), 생맥주, 화이트와인",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.5898,
+                "lng": 130.4202,
+                "memo": "JR 하카타시티 9층 직결. 정통 후쿠오카 스시 명가 야마나카의 역내 지점. 점심 코스 가성비 우수."
+        },
+        {
+                "id": "r_hachibei_hakata",
+                "name": "야키토리 하치베이 하카타점 (JRJP B1F)",
+                "category": "야키토리",
+                "area": "하카타 도보권",
+                "saved": false,
+                "savedLists": [],
+                "rating": "3.6 (475)",
+                "hours": "11:30-23:00 (LO 22:30)",
+                "openStart": 11.5,
+                "openEnd": 23,
+                "bookable": "현장대기(예약불가)",
+                "bookingStatus": "현장대기",
+                "bookingUrl": "https://hachibei.com/en/?page_id=10034",
+                "costJpy": 3500,
+                "drinks": "산토리 프리미엄 몰츠 생맥주, 준마이 사케, 하이볼, 소주",
+                "partySizes": [
+                        "1",
+                        "2"
+                ],
+                "lat": 33.5886,
+                "lng": 130.4191,
+                "memo": "하카타역 지하연결 JRJP B1F. 낮술 가능, 비장탄 돼지삼겹살 꼬치·완두콩 고로케 유명."
+        },
+        {
+                "id": "r_hachibei_bekkan",
+                "name": "야키토리 하치베이 벳칸 (스미요시)",
+                "category": "야키토리",
+                "area": "하카타 도보권",
+                "saved": false,
+                "savedLists": [],
+                "rating": "4.5 (653)",
+                "hours": "17:00-23:00 (LO 22:30)",
+                "openStart": 17,
+                "openEnd": 23,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://hachibei.com/en/?page_id=11634",
+                "costJpy": 5500,
+                "drinks": "준마이 사케, 내추럴 와인, 생맥주, 하이볼",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.588,
+                "lng": 130.4105,
+                "memo": "하카타역 도보 약 10분. 3~16인 개실(별도 ¥1,500) 및 깔끔한 좌석으로 4인 모임·예약 저녁 추천."
+        },
+        {
+                "id": "r_nurubon",
+                "name": "하카타 야키니쿠 늘봄 (NURUBON)",
+                "category": "야키니쿠",
+                "area": "하카타 도보권",
+                "saved": false,
+                "savedLists": [],
+                "rating": "3.9 (212)",
+                "hours": "평일 11:30-14:30, 17:00-23:00 / 주말 11:30-23:00",
+                "openStart": 11.5,
+                "openEnd": 23,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://www.klook.com/en-US/activity/131941-hakata-yakiniku-nurubon-hakata-wagyu-yakiniku-in-fukuoka/",
+                "costJpy": 6500,
+                "drinks": "생맥주, 하이볼, 사케, 레드와인, 소주",
+                "partySizes": [
+                        "1",
+                        "2",
+                        "4"
+                ],
+                "lat": 33.5892,
+                "lng": 130.4222,
+                "memo": "치쿠시구치 도보 2분(JR규슈호텔 블로섬 B1). 하카타 와규 전문. 바 좌석과 프라이빗 룸 완비."
+        },
+        {
+                "id": "r_hayato",
+                "name": "야키니쿠 하야토 하카타에키마에점",
+                "category": "야키니쿠",
+                "area": "하카타 도보권",
+                "saved": false,
+                "savedLists": [],
+                "rating": "4.6 (2,154)",
+                "hours": "17:00-23:00 (화요일 휴무 확인)",
+                "openStart": 17,
+                "openEnd": 23,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약완료",
+                "bookingUrl": "https://autoreserve.com/ko/restaurants/EGGLR7sMvS4u8UoCZSnC",
+                "costJpy": 6000,
+                "drinks": "생맥주, 하이볼, 사케, 과실주",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.5872,
+                "lng": 130.4178,
+                "memo": "하카타역 도보 7분. 평점 4.6 인기 와규 야키니쿠. 2인·4인 저녁 메인으로 사전 예약 필수."
+        },
+        {
+                "id": "r_bakuro",
+                "name": "야키니쿠 바쿠로 하카타점 (스미요시)",
+                "category": "야키니쿠",
+                "area": "하카타 도보권",
+                "saved": false,
+                "savedLists": [],
+                "rating": "4.4 (1,165)",
+                "hours": "11:30-14:30 / 17:00-22:00",
+                "openStart": 11.5,
+                "openEnd": 22,
+                "bookable": "온라인 예약 가능",
+                "bookingStatus": "예약필요",
+                "bookingUrl": "https://autoreserve.com/en/restaurants/1Uc76ZjbR2EanTLq997v",
+                "costJpy": 6500,
+                "drinks": "가고시마 소주, 사케, 와인, 생맥주",
+                "partySizes": [
+                        "2",
+                        "4"
+                ],
+                "lat": 33.588,
+                "lng": 130.4108,
+                "memo": "가고시마 직영 와규 전문점. 하치베이 벳칸과 같은 건물 2층 위치."
+        }
+],
+      days: [
+        {
+          id: 'day1',
+          label: 'Day 1',
+          subtitle: '하카타 도착 · 도보 맛집 & 저장 장소 1차 투어',
+          items: [
+            { id: 's1', time: '14:30', title: '호텔 닛코 후쿠오카 체크인 & 짐 보관', category: '숙소', placeId: 'hotel', partySize: '2', bookingStatus: '예약완료', memo: '하카타역 지하통로 연결, 체크인 후 바로 도보 이동' },
+            { id: 's2', time: '15:30', title: '한큐 하카타 B1 식품관 & 쇼핑', category: '쇼핑', placeId: 'r_hankyu', partySize: '1', bookingStatus: '불필요', memo: '저장 장소 방문 · 사케 코너 및 기념품 사전 탐색' },
+            { id: 's3', time: '17:40', title: 'Gyozaya Ni-no-ni 가벼운 에피타이저 & 생맥주', category: '식사', placeId: 'r_ninoni', partySize: '2', bookingStatus: '현장대기', memo: '저장 장소 · 17시 피크 직후 방문, 교자+생맥주 1차' },
+            { id: 's4', time: '19:30', title: '야키니쿠 하야토 하카타에키마에점 저녁', category: '식사', placeId: 'r_hayato', partySize: '2', bookingStatus: '예약완료', memo: '와규 모둠 + 하이볼/사케, 식후 숙소 도보 복귀' }
+          ]
+        },
+        {
+          id: 'day2',
+          label: 'Day 2',
+          subtitle: '하카타 조식 → 텐진 저장 장소 묶음 → 하카타 사케·해산물',
+          items: [
+            { id: 's5', time: '08:30', title: '키스이마루 하카타 데이토스 아넥스점 아침 정식', category: '식사', placeId: 'r_kisuimaru_hakata', partySize: '1', bookingStatus: '현장대기', memo: '저장 장소 · 명란 무제한 조식 (10:00 LO 전 방문)' },
+            { id: 's6', time: '11:30', title: '和牛ひつまぶし SAMURAI 점심', category: '식사', placeId: 'r_samurai', partySize: '2', bookingStatus: '예약필요', memo: '저장 장소 · 하카타역→아카사카역 지하철 이동, 사전 예약 필수' },
+            { id: 's7', time: '13:15', title: 'KOMEHYO FUKUOKA TENJIN 쇼핑', category: '쇼핑', placeId: 'r_komehyo', partySize: '1', bookingStatus: '불필요', memo: '저장 장소 · SAMURAI에서 도보 5분 연계' },
+            { id: 's8', time: '18:30', title: '하카타 우오쿠라 (미야코호텔 2F) 해산물·사케 디너', category: '식사', placeId: 'r_uokura', partySize: '4', bookingStatus: '예약필요', memo: '4인 합류 저녁 · 활오징어·사시미 + 규슈 사케 페어링' },
+            { id: 's9', time: '21:00', title: '야키토리 하치베이 하카타점 (JRJP B1F) 2차', category: '식사', placeId: 'r_hachibei_hakata', partySize: '2', bookingStatus: '현장대기', memo: '비장탄 야키토리 + 준마이 사케/생맥주' }
+          ]
+        },
+        {
+          id: 'day3',
+          label: 'Day 3',
+          subtitle: '여유로운 스시 런치 & 하카타 도보 마무리',
+          items: [
+            { id: 's10', time: '11:00', title: '스시사카바 사시스 킷테하카타점 오픈런 런치', category: '식사', placeId: 'r_sashisu', partySize: '2', bookingStatus: '현장대기', memo: '11시 오픈 맞춰 방문 시 대기 최소화, 토로테카마키 추천' },
+            { id: 's11', time: '13:30', title: '야키토리 하치베이 벳칸 (또는 늘봄) 4인 대안 체크', category: '식사', placeId: 'r_nurubon', partySize: '4', bookingStatus: '예약필요', memo: '4인 일정 시 치쿠시구치 도보 2분 늘봄 룸 예약 활용' }
+          ]
+        }
+      ],
+      checklist: [
+        { id: 'c1', category: '예약', text: '和牛ひつまぶし SAMURAI 온라인/전화 예약 확정', done: false },
+        { id: 'c2', category: '예약', text: '하카타 우오쿠라 (4인 테이블) 온라인 예약 완료', done: false },
+        { id: 'c3', category: '예약', text: '야키니쿠 하야토 하카타에키마에점 예약 바우처 확인', done: true },
+        { id: 'c4', category: '이동·통신', text: 'Visit Japan Web 입국·세관 QR코드 등록', done: false },
+        { id: 'c5', category: '이동·통신', text: '일본 eSIM / 로밍 개통 및 하카타역 지하출구 확인', done: true },
+        { id: 'c6', category: '결제·환전', text: '현금 엔화(소액권) 준비 — 교자야 니노니 등 카드 제한 대비', done: false },
+        { id: 'c7', category: '준비물', text: '보조배터리, 편한 워킹화, 여권(면세 쇼핑 필수)', done: false }
+      ]
+    };
+
+    let state = loadState();
+    let restCategoryFilter = 'all';
+    let savedListFilter = 'all';
+    let leafletMap = null;
+    let mapLayerGroup = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.hotel && Array.isArray(parsed.restaurants) && Array.isArray(parsed.days)) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // Distance & Travel Time Calculation (Haversine)
+    function getDistanceMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function getTravelInfo(fromCoords, toCoords) {
+      const dist = getDistanceMeters(fromCoords.lat, fromCoords.lng, toCoords.lat, toCoords.lng);
+      if (dist <= 90) return { mode: 'walk', minutes: 1, dist, label: '도보 1분 (바로 인근)' };
+      if (dist <= 1150) {
+        const min = Math.max(1, Math.ceil(dist / 75));
+        return { mode: 'walk', minutes: min, dist, label: `도보 ${min}분 (${dist}m)` };
+      }
+      const transitMin = Math.max(8, Math.round(dist / 260) + 6);
+      return { mode: 'transit', minutes: transitMin, dist, label: `지하철/택시 약 ${transitMin}분 (${(dist / 1000).toFixed(1)}km)` };
+    }
+
+    function getPlaceCoords(placeId) {
+      if (!placeId || placeId === 'hotel') return { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
+      const r = state.restaurants.find(x => x.id === placeId);
+      if (r) return { lat: r.lat, lng: r.lng, name: r.name };
+      return { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
+    }
+
+    function formatCost(jpy) {
+      if (!jpy || jpy <= 0) return '자유 예산';
+      const krw = Math.round((jpy * state.jpyRate) / 100);
+      return `¥${jpy.toLocaleString()} (약 ${krw.toLocaleString()}원)`;
+    }
+
+    function getStatusBadgeClass(status) {
+      if (status === '예약완료') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      if (status === '예약필요') return 'bg-rose-100 text-rose-800 border-rose-200';
+      if (status === '현장대기') return 'bg-amber-100 text-amber-800 border-amber-200';
+      return 'bg-stone-100 text-stone-600 border-stone-200';
+    }
+
+    function getCategoryColor(cat, saved) {
+      if (saved) return '#d97706';
+      if (cat === '스시·해산물') return '#0284c7';
+      if (cat === '야키토리') return '#ea580c';
+      if (cat === '야키니쿠') return '#e11d48';
+      return '#475569';
+    }
+
+    // Core Render Function
+    function renderAll() {
+      saveState();
+      renderHeaderAndControls();
+      renderKPIStrip();
+      renderTimetable();
+      renderRestaurants();
+      renderSavedRecommendations();
+      renderChecklistAndBookings();
+      if (state.activeTab === 'map') {
+        renderMapView();
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderHeaderAndControls() {
+      document.getElementById('headerHotelSummary').textContent =
+        `기준 숙소: ${state.hotel.name} · 하카타역 도보 우선 · 환율 100엔=${state.jpyRate}원`;
+
+      document.querySelectorAll('.party-btn').forEach(btn => {
+        const active = btn.dataset.party === state.partyFilter;
+        btn.className = `party-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+          active ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = `nav-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition ${
+          active ? 'tab-active' : 'tab-inactive'
+        }`;
+      });
+
+      document.querySelectorAll('.tab-view').forEach(sec => {
+        sec.classList.toggle('hidden', sec.id !== `view-${state.activeTab}`);
+      });
+
+      const badge = document.getElementById('compareCountBadge');
+      if (state.compareIds.length > 0) {
+        badge.textContent = state.compareIds.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderKPIStrip() {
+      const hakataCount = state.restaurants.filter(r => getTravelInfo(state.hotel, r).mode === 'walk').length;
+      const bookedCount = state.restaurants.filter(r => r.bookingStatus === '예약완료').length;
+      const needBookCount = state.restaurants.filter(r => r.bookingStatus === '예약필요').length;
+      const doneCheck = state.checklist.filter(c => c.done).length;
+      const activeDay = state.days.find(d => d.id === state.activeDayId) || state.days[0];
+      const dayItems = activeDay ? activeDay.items.length : 0;
+
+      document.getElementById('kpiStrip').innerHTML = `
+        <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-xs">
+          <div class="text-[11px] font-semibold text-slate-500">숙소 도보권 맛집</div>
+          <div class="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">${hakataCount} <span class="text-xs font-medium text-slate-400">/ ${state.restaurants.length}곳</span></div>
+          <div class="text-[11px] text-emerald-700 mt-0.5">도보 1~15분 이내 우선 배치</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-xs">
+          <div class="text-[11px] font-semibold text-slate-500">식당 예약 현황</div>
+          <div class="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">${bookedCount}완료 <span class="text-xs font-semibold text-rose-600">· ${needBookCount}필요</span></div>
+          <div class="text-[11px] text-slate-500 mt-0.5">온라인 링크로 바로 예약 관리</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-xs">
+          <div class="text-[11px] font-semibold text-slate-500">선택 일차 일정</div>
+          <div class="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">${activeDay ? activeDay.label : '-'} <span class="text-xs font-medium text-slate-400">(${dayItems}개)</span></div>
+          <div class="text-[11px] text-slate-500 mt-0.5">인원 필터: ${state.partyFilter === 'all' ? '1·2·4인 전체' : state.partyFilter + '인 기준'}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-xs">
+          <div class="text-[11px] font-semibold text-slate-500">준비사항 체크</div>
+          <div class="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">${doneCheck} <span class="text-xs font-medium text-slate-400">/ ${state.checklist.length}</span></div>
+          <div class="text-[11px] text-amber-700 mt-0.5">하카타 맛집·Saved·더들리 연동 완료</div>
+        </div>
+      `;
+    }
+
+    // TAB 1: TIMETABLE + DYNAMIC ROUTE RECOMMENDER
+    function renderTimetable() {
+      const dayTabsEl = document.getElementById('dayTabsContainer');
+      dayTabsEl.innerHTML = state.days.map(d => {
+        const active = d.id === state.activeDayId;
+        return `
+          <button type="button" data-day-id="${d.id}" class="day-tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+            active ? 'bg-slate-900 text-white' : 'bg-stone-100 hover:bg-stone-200 text-slate-700'
+          }">${d.label}</button>
+        `;
+      }).join('');
+
+      const activeDay = state.days.find(d => d.id === state.activeDayId) || state.days[0];
+      if (!activeDay) return;
+      state.activeDayId = activeDay.id;
+
+      document.getElementById('activeDayHeading').textContent = `${activeDay.label} 타임테이블`;
+      document.getElementById('activeDaySubtitle').textContent = activeDay.subtitle || '하카타역 도보 중심 일정';
+
+      const filteredItems = activeDay.items
+        .filter(item => state.partyFilter === 'all' || item.partySize === state.partyFilter)
+        .sort((a, b) => a.time.localeCompare(b.time));
+
+      let totalWalkMin = 0;
+      let prevCoords = { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
+      const timelineEl = document.getElementById('timelineList');
+
+      if (filteredItems.length === 0) {
+        timelineEl.innerHTML = `
+          <div class="text-center py-10 text-slate-500 text-xs">
+            선택한 조건(${state.partyFilter === 'all' ? '전체' : state.partyFilter + '인'})에 해당하는 일정이 없습니다.<br/>
+            우측 추천 식당에서 바로 추가하거나 '일정 추가' 버튼을 눌러보세요.
+          </div>
+        `;
+      } else {
+        timelineEl.innerHTML = filteredItems.map((item, idx) => {
+          const curCoords = getPlaceCoords(item.placeId);
+          const travel = getTravelInfo(prevCoords, curCoords);
+          if (travel.mode === 'walk' && idx > 0) totalWalkMin += travel.minutes;
+          else if (idx === 0 && item.placeId !== 'hotel' && travel.mode === 'walk') totalWalkMin += travel.minutes;
+
+          const linkedRest = state.restaurants.find(r => r.id === item.placeId);
+          const status = linkedRest ? linkedRest.bookingStatus : item.bookingStatus;
+          const showConnector = idx > 0 || item.placeId !== 'hotel';
+          const connectorHtml = showConnector ? `
+            <div class="flex items-center gap-2 pl-5 py-1 text-[11px] ${travel.mode === 'walk' ? 'text-emerald-700' : 'text-indigo-700'}">
+              <div class="w-0.5 h-4 ${travel.mode === 'walk' ? 'bg-emerald-300' : 'bg-indigo-300'}"></div>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${travel.mode === 'walk' ? 'bg-emerald-50 border border-emerald-200' : 'bg-indigo-50 border border-indigo-200'} font-semibold">
+                <i data-lucide="${travel.mode === 'walk' ? 'footprints' : 'train-front'}" class="w-3 h-3"></i>
+                ${prevCoords.name} → ${travel.label}
+              </span>
+            </div>
+          ` : '';
+
+          prevCoords = curCoords;
+
+          return `
+            ${connectorHtml}
+            <div class="p-3.5 rounded-xl border border-stone-200 bg-white hover:border-slate-300 transition shadow-2xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shrink-0">${item.time}</div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-sm font-bold text-slate-900">${item.title}</span>
+                      ${linkedRest && linkedRest.saved ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">★ 저장</span>' : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap mt-1">
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-stone-100 text-slate-700">${item.category}</span>
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-800">${item.partySize}인 일정</span>
+                      <button type="button" data-cycle-sched-status="${item.id}" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getStatusBadgeClass(status)}">${status}</button>
+                      ${linkedRest ? `<span class="text-[11px] text-slate-500">${formatCost(linkedRest.costJpy)}</span>` : ''}
+                    </div>
+                    ${item.memo ? `<p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${item.memo}</p>` : ''}
+                    ${linkedRest ? `<p class="text-[11px] text-slate-500 mt-1">영업: ${linkedRest.hours} · 주류: ${linkedRest.drinks}</p>` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-move-sched="${item.id}" data-dir="-1" title="시간 앞당기기" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-move-sched="${item.id}" data-dir="1" title="시간 늦추기" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-edit-sched="${item.id}" title="수정" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-del-sched="${item.id}" title="삭제" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('dayWalkSummary').textContent = `도보 합계 약 ${totalWalkMin}분`;
+
+      // Dynamic Route-Aware Recommendations based on last stop in active day
+      const anchorStop = filteredItems.length > 0 ? getPlaceCoords(filteredItems[filteredItems.length - 1].placeId) : { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
+      const nextTimeHour = filteredItems.length > 0 ? Math.min(22, parseInt(filteredItems[filteredItems.length - 1].time.split(':')[0], 10) + 2) : 12;
+      const recCat = document.getElementById('recCategorySelect').value;
+
+      document.getElementById('dynamicRecContext').textContent =
+        `기준 위치: '${anchorStop.name}' · 다음 예상 시간 ${String(nextTimeHour).padStart(2, '0')}:00 · ${state.partyFilter === 'all' ? '전체 인원' : state.partyFilter + '인 적합'}`;
+
+      const scheduledIds = new Set(activeDay.items.map(i => i.placeId));
+      const candidates = state.restaurants
+        .filter(r => !scheduledIds.has(r.id))
+        .filter(r => recCat === 'all' || r.category === recCat)
+        .filter(r => state.partyFilter === 'all' || r.partySizes.includes(state.partyFilter))
+        .map(r => {
+          const travel = getTravelInfo(anchorStop, r);
+          const isOpen = nextTimeHour >= (r.openStart || 0) && nextTimeHour <= (r.openEnd || 24);
+          return { ...r, travel, isOpen };
+        })
+        .sort((a, b) => (b.isOpen - a.isOpen) || (a.travel.dist - b.travel.dist))
+        .slice(0, 5);
+
+      const recEl = document.getElementById('dynamicRecList');
+      if (candidates.length === 0) {
+        recEl.innerHTML = '<div class="text-xs text-slate-500 py-4 text-center">조건에 맞는 미배치 후보가 없습니다.</div>';
+      } else {
+        recEl.innerHTML = candidates.map(c => `
+          <div class="p-3 rounded-xl border border-stone-200 bg-stone-50/60 hover:bg-white transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold text-slate-900">${c.name}</span>
+                  ${c.saved ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800">★저장</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-600 mt-0.5 flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold ${c.travel.mode === 'walk' ? 'text-emerald-700' : 'text-indigo-700'}">${c.travel.label}</span>
+                  <span>·</span>
+                  <span>${c.isOpen ? '영업 시간대 적합' : '영업시간 확인 필요'}</span>
+                  <span>·</span>
+                  <span>¥${c.costJpy.toLocaleString()}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5 truncate">주류: ${c.drinks}</div>
+              </div>
+              <button type="button" data-quick-add-rest="${c.id}" data-suggest-time="${String(nextTimeHour).padStart(2, '0')}:00" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">
+                + 배치
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Party Tip
+      const tips = {
+        all: '1인 자유 시간에는 카운터 좌석이 강한 키스이마루·사시스·하치베이 하카타점을, 2인·4인 저녁에는 예약 가능한 우오쿠라·하야토·하치베이 벳칸·늘봄을 배치하면 대기 스트레스가 크게 줄어듭니다.',
+        '1': '1인 모드: 카운터석 회전율이 빠르고 혼밥·혼술에 최적화된 키스이마루 하카타, 사시스 킷테하카타, 하치베이 하카타점, 늘봄 바 좌석을 우선 추천합니다.',
+        '2': '2인 모드: 하카타역 도보권 와규 야키니쿠(하야토·늘봄)와 스시/해산물(우오쿠라·사시스), 텐진 와규 히츠마부시 SAMURAI 조합이 가장 균형 잡혀 있습니다.',
+        '4': '4인 모드: 현장 대기 매장은 4인 테이블 확보가 어렵습니다. 온라인 예약과 룸/넓은 테이블을 지원하는 하카타 우오쿠라, 하치베이 벳칸, 늘봄, 바쿠로 중심으로 구성하세요.'
+      };
+      document.getElementById('partyTipText').textContent = tips[state.partyFilter] || tips.all;
+    }
+
+    // TAB 2: RESTAURANTS & COMPARISON MATRIX
+    function renderRestaurants() {
+      document.querySelectorAll('.cat-filter-btn').forEach(btn => {
+        const active = btn.dataset.cat === restCategoryFilter;
+        btn.className = `cat-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+          active ? 'bg-slate-900 text-white' : 'bg-stone-100 hover:bg-stone-200 text-slate-700'
+        }`;
+      });
+
+      const q = document.getElementById('restSearchInput').value.trim().toLowerCase();
+      const areaVal = document.getElementById('restAreaFilter').value;
+      const sortVal = document.getElementById('restSortSelect').value;
+
+      let list = state.restaurants.map(r => ({
+        ...r,
+        walkInfo: getTravelInfo(state.hotel, r)
+      }));
+
+      list = list.filter(r => {
+        if (restCategoryFilter !== 'all' && r.category !== restCategoryFilter) return false;
+        if (areaVal.startsWith('list:')) {
+          const targetList = areaVal.slice(5);
+          if (!Array.isArray(r.savedLists) || !r.savedLists.includes(targetList)) return false;
+        } else if (areaVal !== 'all' && r.area !== areaVal) return false;
+        if (state.partyFilter !== 'all' && !r.partySizes.includes(state.partyFilter)) return false;
+        if (q) {
+          const hay = `${r.name} ${r.category} ${r.drinks} ${r.memo} ${r.area}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (sortVal === 'walk') list.sort((a, b) => a.walkInfo.dist - b.walkInfo.dist);
+      else if (sortVal === 'cost_asc') list.sort((a, b) => a.costJpy - b.costJpy);
+      else if (sortVal === 'cost_desc') list.sort((a, b) => b.costJpy - a.costJpy);
+      else if (sortVal === 'saved') list.sort((a, b) => (b.saved - a.saved) || (a.walkInfo.dist - b.walkInfo.dist));
+
+      // Comparison Matrix
+      const compEl = document.getElementById('comparisonMatrixContainer');
+      const compItems = state.compareIds
+        .map(id => state.restaurants.find(r => r.id === id))
+        .filter(Boolean)
+        .map(r => ({ ...r, walkInfo: getTravelInfo(state.hotel, r) }));
+
+      if (compItems.length === 0) {
+        compEl.innerHTML = '<div class="text-xs text-slate-500 text-center py-6">비교할 식당을 아래 목록에서 선택하거나 상단 프리셋 버튼을 눌러주세요.</div>';
+      } else {
+        const partyMultiplier = state.partyFilter === 'all' ? 2 : parseInt(state.partyFilter, 10);
+        compEl.innerHTML = `
+          <table class="w-full text-xs text-left border-collapse min-w-[640px]">
+            <thead>
+              <tr class="border-b border-stone-200 bg-stone-50">
+                <th class="py-2.5 px-3 font-bold text-slate-600 w-28">비교 항목</th>
+                ${compItems.map(c => `
+                  <th class="py-2.5 px-3 font-bold text-slate-900">
+                    <div class="flex items-start justify-between gap-1">
+                      <span>${c.name} ${c.saved ? '<span class="text-amber-600">★</span>' : ''}</span>
+                      <button type="button" data-toggle-compare="${c.id}" class="text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                  </th>
+                `).join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-500">숙소 기준 이동</td>
+                ${compItems.map(c => `<td class="py-2.5 px-3 font-semibold ${c.walkInfo.mode === 'walk' ? 'text-emerald-700' : 'text-indigo-700'}">${c.walkInfo.label}</td>`).join('')}
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-500">장르 / 권역</td>
+                ${compItems.map(c => `<td class="py-2.5 px-3">${c.category} · ${c.area}</td>`).join('')}
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-500">영업시간</td>
+                ${compItems.map(c => `<td class="py-2.5 px-3 text-slate-700">${c.hours}</td>`).join('')}
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-500">예약 가능 여부</td>
+                ${compItems.map(c => `
+                  <td class="py-2.5 px-3">
+                    <div class="font-semibold text-slate-800">${c.bookable}</div>
+                    <a href="${c.bookingUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] text-sky-700 hover:underline mt-0.5">
+                      예약/정보 링크 <i data-lucide="external-link" class="w-3 h-3"></i>
+                    </a>
+                  </td>
+                `).join('')}
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-500">예상 비용 (1인 / ${partyMultiplier}인)</td>
+                ${compItems.map(c => `
+                  <td class="py-2.5 px-3">
+                    <div class="font-bold text-slate-900">${formatCost(c.costJpy)}</div>
+                    ${c.costJpy > 0 ? `<div class="text-[11px] text-slate-500">${partyMultiplier}인 합계: ¥${(c.costJpy * partyMultiplier).toLocaleString()}</div>` : ''}
+                  </td>
+                `).join('')}
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-500">주류 선택지</td>
+                ${compItems.map(c => `<td class="py-2.5 px-3 text-slate-700">${c.drinks}</td>`).join('')}
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-500">적합 인원</td>
+                ${compItems.map(c => `<td class="py-2.5 px-3">${c.partySizes.map(p => `<span class="inline-block px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-semibold mr-1">${p}인</span>`).join('')}</td>`).join('')}
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-500">바로 실행</td>
+                ${compItems.map(c => `
+                  <td class="py-2.5 px-3">
+                    <button type="button" data-quick-add-rest="${c.id}" data-suggest-time="18:30" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold">+ 현재 일차에 추가</button>
+                  </td>
+                `).join('')}
+              </tr>
+            </tbody>
+          </table>
+        `;
+      }
+
+      // Cards Grid
+      const gridEl = document.getElementById('restaurantCardsGrid');
+      if (list.length === 0) {
+        gridEl.innerHTML = '<div class="col-span-full text-center py-10 text-xs text-slate-500 bg-white rounded-2xl border border-stone-200">검색 조건에 맞는 식당이 없습니다.</div>';
+        return;
+      }
+
+      gridEl.innerHTML = list.map(r => {
+        const isCompared = state.compareIds.includes(r.id);
+        return `
+          <article class="bg-white rounded-2xl border ${isCompared ? 'border-rose-400 ring-1 ring-rose-200' : 'border-stone-200'} shadow-xs p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-stone-100 text-slate-700">${r.category}</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${r.walkInfo.mode === 'walk' ? 'bg-emerald-50 text-emerald-800' : 'bg-indigo-50 text-indigo-800'}">${r.walkInfo.label}</span>
+                    ${Array.isArray(r.savedLists) && r.savedLists.length > 0 ? r.savedLists.map(l => `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">★ ${l}</span>`).join('') : (r.saved ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">★ 내 저장 장소</span>' : '')}
+                  </div>
+                  <h3 class="text-sm font-bold text-slate-900">${r.name}</h3>
+                </div>
+                <button type="button" data-cycle-rest-status="${r.id}" class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus}</button>
+              </div>
+
+              <div class="mt-2.5 space-y-1 text-xs text-slate-600">
+                <div class="flex items-start gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span>${r.hours}</span></div>
+                <div class="flex items-start gap-1.5"><i data-lucide="wallet" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span><strong>${formatCost(r.costJpy)}</strong> · ${r.bookable}</span></div>
+                <div class="flex items-start gap-1.5"><i data-lucide="wine" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span>${r.drinks}</span></div>
+                <div class="flex items-center gap-1 pt-0.5">
+                  ${r.partySizes.map(p => `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-bold">${p}인 가능</span>`).join('')}
+                </div>
+                ${r.memo ? `<p class="text-[11px] text-slate-500 pt-1 leading-relaxed">${r.memo}</p>` : ''}
+              </div>
+            </div>
+
+            <div class="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-1.5 flex-wrap">
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-toggle-compare="${r.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                  isCompared ? 'bg-rose-600 text-white' : 'bg-stone-100 hover:bg-stone-200 text-slate-800'
+                }">${isCompared ? '비교 중 ✓' : '+ 비교 담기'}</button>
+                <button type="button" data-quick-add-rest="${r.id}" data-suggest-time="18:30" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">+ 일정 추가</button>
+              </div>
+              <div class="flex items-center gap-1">
+                ${r.bookingUrl ? `<a href="${r.bookingUrl}" target="_blank" rel="noopener noreferrer" title="예약/정보 링크" class="p-1.5 rounded-lg hover:bg-sky-50 text-sky-700"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>` : ''}
+                <button type="button" data-edit-rest="${r.id}" title="수정" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-del-rest="${r.id}" title="삭제" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // TAB 3: SAVED PLACES ('후쿠오카더들리')
+    function renderSavedRecommendations() {
+      document.querySelectorAll('.saved-list-btn').forEach(btn => {
+        const active = btn.dataset.savedList === savedListFilter;
+        btn.className = `saved-list-btn px-3 py-1 rounded-lg text-xs font-bold transition ${
+          active ? 'bg-amber-400 text-slate-950' : 'bg-white/15 hover:bg-white/25 text-white'
+        }`;
+      });
+      const savedPlaces = state.restaurants
+        .filter(r => r.saved)
+        .filter(r => savedListFilter === 'all' || (Array.isArray(r.savedLists) && r.savedLists.includes(savedListFilter)))
+        .map(r => ({ ...r, walkInfo: getTravelInfo(state.hotel, r) }))
+        .sort((a, b) => a.walkInfo.dist - b.walkInfo.dist);
+
+      const hakataSaved = savedPlaces.filter(r => r.area === '하카타 도보권');
+      const tenjinSaved = savedPlaces.filter(r => r.area !== '하카타 도보권');
+
+      const renderCard = r => `
+        <div class="p-3 rounded-xl border border-stone-200 bg-stone-50/70 flex flex-col gap-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-slate-900 flex items-center gap-1 flex-wrap">${r.name} <span class="text-amber-600 font-semibold">★ ${r.rating || ''}</span> ${(r.savedLists || []).map(l => `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-100 text-amber-900">${l}</span>`).join('')}</div>
+              <div class="text-[11px] text-slate-600 mt-0.5">${r.walkInfo.label} · ${r.hours}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus}</span>
+          </div>
+          <p class="text-[11px] text-slate-600 leading-relaxed">${r.memo}</p>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] font-semibold text-slate-700">${formatCost(r.costJpy)} · ${r.bookable}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-toggle-compare="${r.id}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-stone-200 hover:bg-stone-100 text-slate-800">비교 담기</button>
+              <button type="button" data-quick-add-rest="${r.id}" data-suggest-time="12:00" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-white">+ 일정 배치</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('savedHakataList').innerHTML = hakataSaved.map(renderCard).join('') || '<div class="text-xs text-slate-400">없음</div>';
+      document.getElementById('savedTenjinList').innerHTML = tenjinSaved.map(renderCard).join('') || '<div class="text-xs text-slate-400">없음</div>';
+    }
+
+    // TAB 4: LEAFLET MAP (ArcGIS World Street Map)
+    function initMapIfNeeded() {
+      if (leafletMap) return;
+      leafletMap = L.map('fukuokaMap', { zoomControl: true }).setView([state.hotel.lat, state.hotel.lng], 16);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri'
+      }).addTo(leafletMap);
+      mapLayerGroup = L.layerGroup().addTo(leafletMap);
+    }
+
+    function renderMapView() {
+      initMapIfNeeded();
+      setTimeout(() => leafletMap.invalidateSize(), 120);
+
+      const daySel = document.getElementById('mapDaySelect');
+      const prevVal = daySel.value || state.activeDayId;
+      daySel.innerHTML = state.days.map(d => `<option value="${d.id}">${d.label} 동선</option>`).join('');
+      daySel.value = state.days.some(d => d.id === prevVal) ? prevVal : state.activeDayId;
+
+      mapLayerGroup.clearLayers();
+
+      // 800m walking radius (approx 10 min walk)
+      if (document.getElementById('mapShowRadius').checked) {
+        L.circle([state.hotel.lat, state.hotel.lng], {
+          radius: 800,
+          color: '#0f172a',
+          weight: 1.5,
+          dashArray: '5, 5',
+          fillColor: '#10b981',
+          fillOpacity: 0.08
+        }).addTo(mapLayerGroup);
+      }
+
+      // Hotel Marker
+      const hotelIcon = L.divIcon({
+        className: '',
+        html: `<div class="custom-marker" style="width:32px;height:32px;background:#0f172a;">숙</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      L.marker([state.hotel.lat, state.hotel.lng], { icon: hotelIcon })
+        .bindPopup(`<strong>${state.hotel.name}</strong><br/><span style="font-size:11px;">기준 숙소 · ${state.hotel.address || ''}</span>`)
+        .addTo(mapLayerGroup);
+
+      // Restaurant Markers
+      const visibleRests = state.restaurants.filter(r => state.partyFilter === 'all' || r.partySizes.includes(state.partyFilter));
+      visibleRests.forEach(r => {
+        const bg = getCategoryColor(r.category, r.saved);
+        const label = r.saved ? '★' : (r.category === '스시·해산물' ? '스' : r.category === '야키토리' ? '야' : '고');
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="custom-marker" style="width:28px;height:28px;background:${bg};">${label}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+        const walk = getTravelInfo(state.hotel, r);
+        L.marker([r.lat, r.lng], { icon })
+          .bindPopup(`
+            <div style="min-width:170px;">
+              <strong>${r.name}</strong><br/>
+              <span style="font-size:11px;color:#047857;font-weight:600;">${walk.label}</span><br/>
+              <span style="font-size:11px;color:#475569;">${r.hours}</span><br/>
+              <span style="font-size:11px;color:#0f172a;">예상 ¥${r.costJpy.toLocaleString()} · ${r.bookingStatus}</span>
+            </div>
+          `)
+          .addTo(mapLayerGroup);
+      });
+
+      // Selected Day Route Polyline
+      if (document.getElementById('mapShowRoute').checked) {
+        const chosenDay = state.days.find(d => d.id === daySel.value);
+        if (chosenDay && chosenDay.items.length > 0) {
+          const pts = [[state.hotel.lat, state.hotel.lng]];
+          chosenDay.items
+            .slice()
+            .sort((a, b) => a.time.localeCompare(b.time))
+            .forEach(item => {
+              const c = getPlaceCoords(item.placeId);
+              pts.push([c.lat, c.lng]);
+            });
+          L.polyline(pts, { color: '#e11d48', weight: 3, opacity: 0.8, dashArray: '6, 6' }).addTo(mapLayerGroup);
+        }
+      }
+
+      // Sidebar List
+      const listEl = document.getElementById('mapPlaceList');
+      const sorted = visibleRests
+        .map(r => ({ ...r, walkInfo: getTravelInfo(state.hotel, r) }))
+        .sort((a, b) => a.walkInfo.dist - b.walkInfo.dist);
+
+      listEl.innerHTML = sorted.map(r => `
+        <button type="button" data-focus-lat="${r.lat}" data-focus-lng="${r.lng}" class="map-focus-btn w-full text-left p-2.5 rounded-xl border border-stone-200 hover:border-slate-900 bg-stone-50/50 hover:bg-white transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-900 truncate">${r.saved ? '★ ' : ''}${r.name}</span>
+            <span class="text-[11px] font-bold shrink-0 ${r.walkInfo.mode === 'walk' ? 'text-emerald-700' : 'text-indigo-700'}">${r.walkInfo.mode === 'walk' ? '도보 ' + r.walkInfo.minutes + '분' : '이동 ' + r.walkInfo.minutes + '분'}</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${r.category} · ${r.bookingStatus} · ¥${r.costJpy.toLocaleString()}</div>
+        </button>
+      `).join('');
+    }
+
+    // TAB 5: BOOKING TRACKER & PREP CHECKLIST
+    function renderChecklistAndBookings() {
+      const bookableRests = state.restaurants.filter(r => r.bookingStatus !== '불필요' || r.bookable.includes('예약'));
+      const doneBookings = bookableRests.filter(r => r.bookingStatus === '예약완료').length;
+      document.getElementById('bookingProgressText').textContent = `예약완료 ${doneBookings} / 대상 ${bookableRests.length}곳`;
+
+      document.getElementById('bookingTrackerList').innerHTML = bookableRests.map(r => {
+        const scheduledInfo = [];
+        state.days.forEach(d => {
+          d.items.forEach(i => {
+            if (i.placeId === r.id) scheduledInfo.push(`${d.label} ${i.time} (${i.partySize}인)`);
+          });
+        });
+        return `
+          <div class="p-3 rounded-xl border border-stone-200 flex flex-wrap items-center justify-between gap-2 bg-stone-50/50">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">${r.name} ${r.saved ? '<span class="text-amber-600">★</span>' : ''}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">
+                ${r.bookable} · ${scheduledInfo.length > 0 ? '일정: ' + scheduledInfo.join(', ') : '미배치 후보'}
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${r.bookingUrl ? `<a href="${r.bookingUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100">예약 링크</a>` : ''}
+              <button type="button" data-cycle-rest-status="${r.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const doneCheck = state.checklist.filter(c => c.done).length;
+      document.getElementById('prepProgressText').textContent = `${doneCheck} / ${state.checklist.length} 완료`;
+
+      document.getElementById('prepChecklistContainer').innerHTML = state.checklist.map(c => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${c.done ? 'bg-emerald-50/50 border-emerald-200' : 'bg-white border-stone-200'}">
+          <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" data-toggle-check="${c.id}" ${c.done ? 'checked' : ''} class="rounded text-slate-900" />
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-stone-100 text-slate-600 shrink-0">${c.category}</span>
+            <span class="text-xs ${c.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'} truncate">${c.text}</span>
+          </label>
+          <button type="button" data-del-check="${c.id}" class="p-1 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        </div>
+      `).join('');
+    }
+
+    // Modal Helpers
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function populateSchedulePlaceSelect(selectedId = '') {
+      const sel = document.getElementById('schedPlaceId');
+      sel.innerHTML = `<option value="">직접 입력 (숙소 좌표 기준)</option><option value="hotel">숙소 (${state.hotel.name})</option>` +
+        state.restaurants.map(r => `<option value="${r.id}">${r.saved ? '★ ' : ''}${r.name} (${r.area})</option>`).join('');
+      sel.value = selectedId || '';
+    }
+
+    function openScheduleModal(editId = null) {
+      populateSchedulePlaceSelect();
+      document.getElementById('schedEditId').value = editId || '';
+      if (editId) {
+        const day = state.days.find(d => d.id === state.activeDayId);
+        const item = day && day.items.find(i => i.id === editId);
+        if (item) {
+          document.getElementById('scheduleModalTitle').textContent = '일정 수정';
+          document.getElementById('schedTime').value = item.time;
+          document.getElementById('schedParty').value = item.partySize;
+          document.getElementById('schedPlaceId').value = item.placeId || '';
+          document.getElementById('schedTitle').value = item.title;
+          document.getElementById('schedCategory').value = item.category;
+          document.getElementById('schedBookingStatus').value = item.bookingStatus;
+          document.getElementById('schedMemo').value = item.memo || '';
+        }
+      } else {
+        document.getElementById('scheduleModalTitle').textContent = '새 일정 추가';
+        document.getElementById('schedTime').value = '18:00';
+        document.getElementById('schedParty').value = state.partyFilter === 'all' ? '2' : state.partyFilter;
+        document.getElementById('schedTitle').value = '';
+        document.getElementById('schedCategory').value = '식사';
+        document.getElementById('schedBookingStatus').value = '예약필요';
+        document.getElementById('schedMemo').value = '';
+      }
+      openModal('scheduleModal');
+    }
+
+    function openRestaurantModal(editId = null) {
+      document.getElementById('restEditId').value = editId || '';
+      if (editId) {
+        const r = state.restaurants.find(x => x.id === editId);
+        if (r) {
+          document.getElementById('restModalTitle').textContent = '식당 정보 수정';
+          document.getElementById('restName').value = r.name;
+          document.getElementById('restCategory').value = r.category;
+          document.getElementById('restArea').value = r.area;
+          document.getElementById('restHours').value = r.hours;
+          document.getElementById('restBookable').value = r.bookable;
+          document.getElementById('restBookingStatus').value = r.bookingStatus;
+          document.getElementById('restCost').value = r.costJpy;
+          document.getElementById('restBookingUrl').value = r.bookingUrl || '';
+          document.getElementById('restDrinks').value = r.drinks || '';
+          document.getElementById('restParty1').checked = r.partySizes.includes('1');
+          document.getElementById('restParty2').checked = r.partySizes.includes('2');
+          document.getElementById('restParty4').checked = r.partySizes.includes('4');
+          document.getElementById('restLat').value = r.lat;
+          document.getElementById('restLng').value = r.lng;
+          document.getElementById('restMemo').value = r.memo || '';
+          document.getElementById('restSavedFlag').checked = !!r.saved;
+        }
+      } else {
+        document.getElementById('restModalTitle').textContent = '새 식당 추가';
+        document.getElementById('restaurantForm').reset();
+        document.getElementById('restLat').value = state.hotel.lat;
+        document.getElementById('restLng').value = state.hotel.lng;
+        document.getElementById('restCost').value = 4000;
+        document.getElementById('restParty1').checked = true;
+        document.getElementById('restParty2').checked = true;
+        document.getElementById('restParty4').checked = true;
+      }
+      openModal('restaurantModal');
+    }
+
+    function cycleStatus(current) {
+      const order = ['예약필요', '예약완료', '현장대기', '불필요'];
+      const idx = order.indexOf(current);
+      return order[(idx + 1) % order.length];
+    }
+
+    // Event Listeners
+    document.addEventListener('click', e => {
+      const target = e.target.closest('button');
+      if (!target) return;
+
+      // Close modal
+      if (target.dataset.closeModal) {
+        closeModal(target.dataset.closeModal);
+        return;
+      }
+
+      // Tabs
+      if (target.classList.contains('nav-tab')) {
+        state.activeTab = target.dataset.tab;
+        renderAll();
+        return;
+      }
+
+      // Party filter
+      if (target.classList.contains('party-btn')) {
+        state.partyFilter = target.dataset.party;
+        renderAll();
+        return;
+      }
+
+      // Day tabs
+      if (target.classList.contains('day-tab-btn')) {
+        state.activeDayId = target.dataset.dayId;
+        renderAll();
+        return;
+      }
+
+      // Saved list filter
+      if (target.classList.contains('saved-list-btn')) {
+        savedListFilter = target.dataset.savedList;
+        renderSavedRecommendations();
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      // Category filter
+      if (target.classList.contains('cat-filter-btn')) {
+        restCategoryFilter = target.dataset.cat;
+        renderRestaurants();
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      // Compare preset
+      if (target.classList.contains('preset-compare-btn')) {
+        const p = target.dataset.preset;
+        if (p === 'saved') state.compareIds = ['r_kisuimaru_hakata', 'r_shoboan', 'r_samurai', 'r_ninoni'];
+        else if (p === 'hakata_saved') state.compareIds = ['r_ushi_yakiniku', 'r_soejima', 'r_tagyu', 'r_ichifuji'];
+        else if (p === 'sushi') state.compareIds = ['r_soejima', 'r_osushimachi', 'r_sashisu', 'r_uokura'];
+        else if (p === 'yakiniku') state.compareIds = ['r_ushi_yakiniku', 'r_tagyu', 'r_hayato', 'r_imahan'];
+        else if (p === 'yakitori') state.compareIds = ['r_torinchi', 'r_hachibei_hakata', 'r_hachibei_bekkan', 'r_ninoni'];
+        renderAll();
+        showToast('비교 프리셋이 적용되었습니다.');
+        return;
+      }
+
+      // Toggle compare
+      if (target.dataset.toggleCompare) {
+        const id = target.dataset.toggleCompare;
+        if (state.compareIds.includes(id)) {
+          state.compareIds = state.compareIds.filter(x => x !== id);
+        } else {
+          if (state.compareIds.length >= 4) {
+            showToast('최대 4곳까지 동시에 비교할 수 있습니다.');
+            return;
+          }
+          state.compareIds.push(id);
+        }
+        renderAll();
+        return;
+      }
+
+      // Quick add restaurant to active day
+      if (target.dataset.quickAddRest) {
+        const r = state.restaurants.find(x => x.id === target.dataset.quickAddRest);
+        const day = state.days.find(d => d.id === state.activeDayId);
+        if (r && day) {
+          day.items.push({
+            id: 's_' + Date.now(),
+            time: target.dataset.suggestTime || '18:30',
+            title: r.name,
+            category: r.category === '저장한 맛집·쇼핑' && r.costJpy === 0 ? '쇼핑' : '식사',
+            placeId: r.id,
+            partySize: state.partyFilter === 'all' ? (r.partySizes[0] || '2') : state.partyFilter,
+            bookingStatus: r.bookingStatus,
+            memo: r.memo
+          });
+          showToast(`'${r.name}'을(를) ${day.label} 일정에 추가했습니다.`);
+          renderAll();
+        }
+        return;
+      }
+
+      // Cycle restaurant booking status (syncs timetable too)
+      if (target.dataset.cycleRestStatus) {
+        const r = state.restaurants.find(x => x.id === target.dataset.cycleRestStatus);
+        if (r) {
+          r.bookingStatus = cycleStatus(r.bookingStatus);
+          state.days.forEach(d => d.items.forEach(i => {
+            if (i.placeId === r.id) i.bookingStatus = r.bookingStatus;
+          }));
+          showToast(`${r.name}: '${r.bookingStatus}'(으)로 변경`);
+          renderAll();
+        }
+        return;
+      }
+
+      // Cycle schedule status
+      if (target.dataset.cycleSchedStatus) {
+        const day = state.days.find(d => d.id === state.activeDayId);
+        const item = day && day.items.find(i => i.id === target.dataset.cycleSchedStatus);
+        if (item) {
+          const next = cycleStatus(item.bookingStatus);
+          item.bookingStatus = next;
+          const r = state.restaurants.find(x => x.id === item.placeId);
+          if (r) r.bookingStatus = next;
+          renderAll();
+        }
+        return;
+      }
+
+      // Move schedule time up/down by 30 mins
+      if (target.dataset.moveSched) {
+        const day = state.days.find(d => d.id === state.activeDayId);
+        const item = day && day.items.find(i => i.id === target.dataset.moveSched);
+        if (item) {
+          const dir = parseInt(target.dataset.dir, 10);
+          const [h, m] = item.time.split(':').map(Number);
+          let total = Math.max(420, Math.min(1410, h * 60 + m + dir * 30));
+          item.time = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+          renderAll();
+          showToast('시간 변경에 맞춰 이동시간과 추천 후보를 재정렬했습니다.');
+        }
+        return;
+      }
+
+      // Edit / Delete schedule
+      if (target.dataset.editSched) { openScheduleModal(target.dataset.editSched); return; }
+      if (target.dataset.delSched) {
+        const day = state.days.find(d => d.id === state.activeDayId);
+        if (day) {
+          day.items = day.items.filter(i => i.id !== target.dataset.delSched);
+          renderAll();
+          showToast('일정을 삭제하고 이동시간을 재계산했습니다.');
+        }
+        return;
+      }
+
+      // Edit / Delete restaurant
+      if (target.dataset.editRest) { openRestaurantModal(target.dataset.editRest); return; }
+      if (target.dataset.delRest) {
+        const id = target.dataset.delRest;
+        state.restaurants = state.restaurants.filter(r => r.id !== id);
+        state.compareIds = state.compareIds.filter(x => x !== id);
+        renderAll();
+        showToast('식당이 목록에서 삭제되었습니다.');
+        return;
+      }
+
+      // Delete checklist
+      if (target.dataset.delCheck) {
+        state.checklist = state.checklist.filter(c => c.id !== target.dataset.delCheck);
+        renderAll();
+        return;
+      }
+
+      // Hotel preset
+      if (target.classList.contains('hotel-preset-btn')) {
+        if (target.dataset.hotelPreset === 'nikko') {
+          state.hotel = { id: 'hotel_nikko', name: '호텔 닛코 후쿠오카', address: '福岡県福岡市博多区博多駅前 2-18-25', lat: 33.5919, lng: 130.4169 };
+        } else {
+          state.hotel = { id: 'hotel_miyako', name: '미야코 호텔 하카타', address: '福岡県福岡市博多区博多駅東 2-1-1', lat: 33.5900, lng: 130.4218 };
+        }
+        closeModal('hotelModal');
+        renderAll();
+        showToast(`기준 숙소를 '${state.hotel.name}'(으)로 변경했습니다.`);
+        return;
+      }
+
+      // Map focus button
+      if (target.classList.contains('map-focus-btn') && leafletMap) {
+        leafletMap.setView([parseFloat(target.dataset.focusLat), parseFloat(target.dataset.focusLng)], 17);
+        return;
+      }
+    });
+
+    // Direct Button Handlers
+    document.getElementById('openScheduleModalBtn').addEventListener('click', () => openScheduleModal(null));
+    document.getElementById('openRestaurantModalBtn').addEventListener('click', () => openRestaurantModal(null));
+    document.getElementById('openHotelModalBtn').addEventListener('click', () => openModal('hotelModal'));
+    document.getElementById('openDataModalBtn').addEventListener('click', () => {
+      document.getElementById('jpyRateInput').value = state.jpyRate;
+      openModal('dataModal');
+    });
+
+    document.getElementById('addDayBtn').addEventListener('click', () => {
+      const nextNum = state.days.length + 1;
+      const newDay = { id: 'day_' + Date.now(), label: `Day ${nextNum}`, subtitle: '추가 여행 일정 (직접 편집 가능)', items: [] };
+      state.days.push(newDay);
+      state.activeDayId = newDay.id;
+      renderAll();
+      showToast(`${newDay.label}이(가) 추가되었습니다.`);
+    });
+
+    document.getElementById('clearCompareBtn').addEventListener('click', () => {
+      state.compareIds = [];
+      renderAll();
+    });
+
+    document.getElementById('compareAllSavedBtn').addEventListener('click', () => {
+      state.compareIds = ['r_kisuimaru_hakata', 'r_kisuimaru_tenjin', 'r_samurai', 'r_ninoni'];
+      state.activeTab = 'restaurants';
+      renderAll();
+      showToast('저장한 식당 4곳을 비교표에 불러왔습니다.');
+    });
+
+    document.getElementById('centerHakataBtn').addEventListener('click', () => {
+      if (leafletMap) leafletMap.setView([state.hotel.lat, state.hotel.lng], 16);
+    });
+    document.getElementById('fitAllMarkersBtn').addEventListener('click', () => {
+      if (leafletMap) {
+        const bounds = L.latLngBounds([[state.hotel.lat, state.hotel.lng]]);
+        state.restaurants.forEach(r => bounds.extend([r.lat, r.lng]));
+        leafletMap.fitBounds(bounds, { padding: [30, 30] });
+      }
+    });
+
+    // Form & Input Listeners
+    document.getElementById('schedPlaceId').addEventListener('change', e => {
+      const r = state.restaurants.find(x => x.id === e.target.value);
+      if (r) {
+        document.getElementById('schedTitle').value = r.name;
+        document.getElementById('schedBookingStatus').value = r.bookingStatus;
+      }
+    });
+
+    document.getElementById('scheduleForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const day = state.days.find(d => d.id === state.activeDayId);
+      if (!day) return;
+      const editId = document.getElementById('schedEditId').value;
+      const payload = {
+        id: editId || 's_' + Date.now(),
+        time: document.getElementById('schedTime').value,
+        partySize: document.getElementById('schedParty').value,
+        placeId: document.getElementById('schedPlaceId').value,
+        title: document.getElementById('schedTitle').value.trim(),
+        category: document.getElementById('schedCategory').value,
+        bookingStatus: document.getElementById('schedBookingStatus').value,
+        memo: document.getElementById('schedMemo').value.trim()
+      };
+      if (editId) {
+        const idx = day.items.findIndex(i => i.id === editId);
+        if (idx >= 0) day.items[idx] = payload;
+      } else {
+        day.items.push(payload);
+      }
+      closeModal('scheduleModal');
+      renderAll();
+      showToast('일정이 저장되고 이동시간을 재정리했습니다.');
+    });
+
+    document.getElementById('restaurantForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = document.getElementById('restEditId').value;
+      const parties = [];
+      if (document.getElementById('restParty1').checked) parties.push('1');
+      if (document.getElementById('restParty2').checked) parties.push('2');
+      if (document.getElementById('restParty4').checked) parties.push('4');
+
+      const payload = {
+        id: editId || 'r_' + Date.now(),
+        name: document.getElementById('restName').value.trim(),
+        category: document.getElementById('restCategory').value,
+        area: document.getElementById('restArea').value,
+        saved: document.getElementById('restSavedFlag').checked,
+        savedLists: document.getElementById('restSavedFlag').checked ? ['직접 저장'] : [],
+        rating: '직접 등록',
+        hours: document.getElementById('restHours').value.trim() || '11:00-22:00',
+        openStart: 11,
+        openEnd: 22,
+        bookable: document.getElementById('restBookable').value,
+        bookingStatus: document.getElementById('restBookingStatus').value,
+        bookingUrl: document.getElementById('restBookingUrl').value.trim(),
+        costJpy: Math.max(0, parseInt(document.getElementById('restCost').value, 10) || 0),
+        drinks: document.getElementById('restDrinks').value.trim() || '생맥주, 하이볼',
+        partySizes: parties.length > 0 ? parties : ['1', '2'],
+        lat: parseFloat(document.getElementById('restLat').value) || state.hotel.lat,
+        lng: parseFloat(document.getElementById('restLng').value) || state.hotel.lng,
+        memo: document.getElementById('restMemo').value.trim()
+      };
+
+      if (editId) {
+        const idx = state.restaurants.findIndex(r => r.id === editId);
+        if (idx >= 0) state.restaurants[idx] = { ...state.restaurants[idx], ...payload };
+      } else {
+        state.restaurants.unshift(payload);
+      }
+      closeModal('restaurantModal');
+      renderAll();
+      showToast(`'${payload.name}' 정보가 저장되었습니다.`);
+    });
+
+    document.getElementById('customHotelForm').addEventListener('submit', e => {
+      e.preventDefault();
+      state.hotel = {
+        id: 'hotel_custom',
+        name: document.getElementById('customHotelName').value.trim(),
+        address: '사용자 지정 숙소',
+        lat: parseFloat(document.getElementById('customHotelLat').value),
+        lng: parseFloat(document.getElementById('customHotelLng').value)
+      };
+      closeModal('hotelModal');
+      renderAll();
+      showToast('커스텀 숙소가 적용되었습니다.');
+    });
+
+    document.getElementById('addChecklistForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const text = document.getElementById('newCheckText').value.trim();
+      if (!text) return;
+      state.checklist.unshift({
+        id: 'c_' + Date.now(),
+        category: document.getElementById('newCheckCategory').value,
+        text,
+        done: false
+      });
+      document.getElementById('newCheckText').value = '';
+      renderAll();
+    });
+
+    document.addEventListener('change', e => {
+      if (e.target.dataset.toggleCheck) {
+        const c = state.checklist.find(x => x.id === e.target.dataset.toggleCheck);
+        if (c) { c.done = e.target.checked; renderAll(); }
+      }
+      if (['mapShowRadius', 'mapShowRoute', 'mapDaySelect'].includes(e.target.id)) {
+        renderMapView();
+      }
+      if (['recCategorySelect'].includes(e.target.id)) {
+        renderTimetable();
+        if (window.lucide) lucide.createIcons();
+      }
+      if (['restAreaFilter', 'restSortSelect'].includes(e.target.id)) {
+        renderRestaurants();
+        if (window.lucide) lucide.createIcons();
+      }
+    });
+
+    document.getElementById('restSearchInput').addEventListener('input', () => {
+      renderRestaurants();
+      if (window.lucide) lucide.createIcons();
+    });
+
+    // Data Backup / Restore
+    document.getElementById('saveRateBtn').addEventListener('click', () => {
+      const val = parseInt(document.getElementById('jpyRateInput').value, 10);
+      if (val >= 500 && val <= 2000) {
+        state.jpyRate = val;
+        closeModal('dataModal');
+        renderAll();
+        showToast(`환율이 100엔 = ${val}원으로 적용되었습니다.`);
+      }
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'fukuoka_dudley_trip_plan.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('여행 계획 JSON 파일을 다운로드했습니다.');
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && parsed.hotel && Array.isArray(parsed.restaurants) && Array.isArray(parsed.days)) {
+            state = parsed;
+            closeModal('dataModal');
+            renderAll();
+            showToast('백업 데이터를 불러왔습니다.');
+          } else {
+            showToast('올바른 여행 계획 JSON 형식이 아닙니다.');
+          }
+        } catch (err) {
+          showToast('JSON 파일을 읽는 중 오류가 발생했습니다.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      closeModal('dataModal');
+      renderAll();
+      showToast('초기 후쿠오카 여행 데이터로 복원되었습니다.');
+    });
+
+    // Initial Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
