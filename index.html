@@ -294,9 +294,14 @@
             <button type="button" data-cat="야키니쿠" class="cat-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">야키니쿠</button>
             <button type="button" data-cat="저장한 맛집·쇼핑" class="cat-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">저장한 맛집·쇼핑</button>
           </div>
-          <button type="button" id="openRestaurantModalBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">
-            <i data-lucide="plus-circle" class="w-4 h-4"></i> 식당 직접 추가
-          </button>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" id="openImportMapsModalBtn2" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition">
+              <i data-lucide="map-pin-plus" class="w-4 h-4"></i> 구글지도 목록 연동
+            </button>
+            <button type="button" id="openRestaurantModalBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> 식당 직접 추가
+            </button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
@@ -363,9 +368,14 @@
               <button type="button" data-saved-list="후쿠오카더들리" class="saved-list-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">후쿠오카더들리</button>
             </div>
           </div>
-          <button type="button" id="compareAllSavedBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400 hover:bg-amber-300 text-slate-950 transition shrink-0">
-            저장 식당 4곳 바로 비교하기
-          </button>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+            <button type="button" id="openImportMapsModalBtn" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 transition">
+              <i data-lucide="folder-plus" class="w-4 h-4"></i> 다른 구글지도 목록 연동
+            </button>
+            <button type="button" id="compareAllSavedBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400 hover:bg-amber-300 text-slate-950 transition">
+              저장 식당 4곳 바로 비교하기
+            </button>
+          </div>
         </div>
       </div>
 
@@ -574,6 +584,43 @@
       </div>
       <form id="scheduleForm" class="space-y-3">
         <input type="hidden" id="schedEditId" />
+        <!-- Quick Type Switcher -->
+        <div class="grid grid-cols-2 gap-2 p-1 bg-stone-100 rounded-xl border border-stone-200">
+          <button type="button" id="schedModeGeneralBtn" class="py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition">일반 일정 · 맛집</button>
+          <button type="button" id="schedModeFlightBtn" class="py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-sky-700 transition">✈ 항공편 추가</button>
+        </div>
+
+        <!-- Flight Specific Fields -->
+        <div id="flightFieldsSection" class="hidden space-y-2.5 p-3 rounded-xl bg-sky-50/80 border border-sky-200">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-sky-900">✈ 항공편 상세 정보</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-flight-preset="icn_fuk" class="flight-preset-btn px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white hover:bg-sky-100 text-sky-800 border border-sky-200">인천→후쿠오카</button>
+              <button type="button" data-flight-preset="fuk_icn" class="flight-preset-btn px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white hover:bg-sky-100 text-sky-800 border border-sky-200">후쿠오카→인천</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-sky-900 mb-0.5">항공사 · 편명</label>
+              <input type="text" id="schedFlightNo" placeholder="예: 대한항공 KE787" class="w-full text-xs border border-sky-200 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-sky-900 mb-0.5">도착 시간 (선택)</label>
+              <input type="time" id="schedFlightArrival" class="w-full text-xs border border-sky-200 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-sky-900 mb-0.5">출발 → 도착 공항</label>
+              <input type="text" id="schedFlightRoute" placeholder="예: 인천(ICN) → 후쿠오카(FUK)" class="w-full text-xs border border-sky-200 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-sky-900 mb-0.5">터미널 · 예약번호(PNR)</label>
+              <input type="text" id="schedFlightTerminal" placeholder="예: T2 · ABC123" class="w-full text-xs border border-sky-200 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">시간</label>
@@ -589,8 +636,16 @@
           </div>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">연동 식당/장소 선택 (선택 시 좌표·도보 자동계산)</label>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">연동 식당/장소 선택 (선택 시 좌표·이동시간 자동계산)</label>
           <select id="schedPlaceId" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></select>
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+          <label class="block text-[11px] font-bold text-amber-900">🔍 목록에 없는 식당·장소 자동 검색 및 등록</label>
+          <div class="flex gap-1.5">
+            <input type="text" id="schedPlaceSearchInput" placeholder="예: 이치란 본점, 오호리 공원, 다자이후 또는 구글지도 링크..." class="flex-1 text-xs border border-amber-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            <button type="button" id="schedPlaceSearchBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shrink-0 transition">검색</button>
+          </div>
+          <div id="schedPlaceSearchResults" class="hidden space-y-1 max-h-36 overflow-y-auto"></div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">일정 제목</label>
@@ -601,6 +656,7 @@
             <label class="block text-xs font-semibold text-slate-700 mb-1">유형</label>
             <select id="schedCategory" class="w-full text-xs border border-stone-200 rounded-xl px-2.5 py-2 bg-stone-50">
               <option value="식사">식사</option>
+              <option value="항공편">항공편</option>
               <option value="쇼핑">쇼핑</option>
               <option value="숙소">숙소</option>
               <option value="이동">이동</option>
@@ -811,8 +867,57 @@
             <input type="number" step="0.000001" id="customHotelLng" placeholder="130.4200" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-1.5 bg-stone-50 text-slate-600" />
           </div>
         </div>
+        <label class="flex items-center gap-2 text-xs text-slate-700 bg-emerald-50/80 border border-emerald-200 rounded-xl px-3 py-2 cursor-pointer">
+          <input type="checkbox" id="autoSyncHotelSchedule" checked class="rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500" />
+          <span class="font-medium">숙소 변경 시 Day 1 체크인 · 마지막 날 체크아웃 일정에 자동 반영</span>
+        </label>
         <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">이 숙소로 적용</button>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Import Another Google Maps Saved List -->
+  <div id="importMapsListModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl border border-stone-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">다른 구글 지도 목록 연동</h3>
+        <button type="button" data-close-modal="importMapsListModal" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        원하는 목록 이름을 정하고 장소명(한글·영문·일본어)이나 구글 지도 링크를 줄바꿈으로 붙여넣거나, Google Takeout에서 내보낸 CSV 파일을 올리면 좌표를 자동 검색해 목록으로 연동합니다.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">새 구글지도 목록 이름 *</label>
+          <input type="text" id="importListNameInput" placeholder="예: 텐진 카페, 도쿄 맛집, 유후인..." class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">기본 분류</label>
+          <select id="importListCategorySelect" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+            <option value="저장한 맛집·쇼핑">저장한 맛집·쇼핑</option>
+            <option value="스시·해산물">스시·해산물</option>
+            <option value="야키토리">야키토리</option>
+            <option value="야키니쿠">야키니쿠</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="block text-xs font-semibold text-slate-700">1) 장소명 또는 구글 지도 링크 여러 줄 입력</label>
+        <textarea id="importListTextarea" rows="5" placeholder="한 줄에 한 곳씩 입력하거나 붙여넣으세요&#10;예:&#10;이치란 본점 후쿠오카&#10;오호리 공원&#10;다자이후 텐만구&#10;https://www.google.com/maps/place/..." class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50 focus:outline-none focus:ring-2 focus:ring-slate-400"></textarea>
+      </div>
+
+      <div class="space-y-1.5 border-t border-stone-100 pt-3">
+        <label class="block text-xs font-semibold text-slate-700">2) 또는 Google Takeout 저장목록 CSV 파일 선택 (선택)</label>
+        <input type="file" id="importMapsCsvInput" accept=".csv,text/csv" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-stone-100 file:text-slate-700 hover:file:bg-stone-200" />
+      </div>
+
+      <div id="importMapsProgress" class="hidden text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2"></div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" data-close-modal="importMapsListModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">닫기</button>
+        <button type="button" id="runImportMapsListBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">자동 좌표 검색 후 목록 연동</button>
+      </div>
     </div>
   </div>
 
@@ -2510,6 +2615,7 @@
     }
 
     function getPlaceCoords(placeId) {
+      if (placeId === 'airport_fuk') return { lat: 33.5859, lng: 130.4507, name: '후쿠오카 공항(FUK)' };
       if (!placeId || placeId === 'hotel') return { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
       const r = state.restaurants.find(x => x.id === placeId);
       if (r) return { lat: r.lat, lng: r.lng, name: r.name };
@@ -2808,17 +2914,24 @@
 
           return `
             ${connectorHtml}
-            <div class="p-3.5 rounded-xl border border-stone-200 bg-white hover:border-slate-300 transition shadow-2xs">
+            <div class="p-3.5 rounded-xl border ${item.category === '항공편' ? 'border-sky-200 border-l-4 border-l-sky-500 bg-sky-50/30' : item.category === '숙소' ? 'border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/20' : 'border-stone-200 bg-white'} hover:border-slate-300 transition shadow-2xs">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-start gap-3 min-w-0">
-                  <div class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shrink-0">${item.time}</div>
+                  <div class="px-2.5 py-1 rounded-lg ${item.category === '항공편' ? 'bg-sky-600' : 'bg-slate-900'} text-white text-xs font-bold shrink-0">${item.time}${item.flightInfo && item.flightInfo.arrival ? ' → ' + item.flightInfo.arrival : ''}</div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="text-sm font-bold text-slate-900">${item.title}</span>
                       ${linkedRest && linkedRest.saved ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">★ 저장</span>' : ''}
                     </div>
+                    ${item.flightInfo ? `
+                      <div class="flex items-center gap-1.5 flex-wrap mt-1 text-[11px]">
+                        ${item.flightInfo.flightNo ? `<span class="px-2 py-0.5 rounded-md font-bold bg-sky-100 text-sky-900 border border-sky-200">✈ ${item.flightInfo.flightNo}</span>` : ''}
+                        ${item.flightInfo.route ? `<span class="px-2 py-0.5 rounded-md font-semibold bg-white text-slate-700 border border-sky-200">${item.flightInfo.route}</span>` : ''}
+                        ${item.flightInfo.terminal ? `<span class="px-2 py-0.5 rounded-md font-medium bg-stone-100 text-slate-600">${item.flightInfo.terminal}</span>` : ''}
+                      </div>
+                    ` : ''}
                     <div class="flex items-center gap-1.5 flex-wrap mt-1">
-                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-stone-100 text-slate-700">${item.category}</span>
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${item.category === '항공편' ? 'bg-sky-100 text-sky-800' : item.category === '숙소' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-slate-700'}">${item.category}</span>
                       <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-800">${item.partySize}인 일정</span>
                       <button type="button" data-cycle-sched-status="${item.id}" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getStatusBadgeClass(status)}">${status}</button>
                       ${linkedRest ? `<span class="text-[11px] text-slate-500">${formatCost(linkedRest.costJpy)}</span>` : ''}
@@ -2903,6 +3016,7 @@
 
     // TAB 2: RESTAURANTS & COMPARISON MATRIX
     function renderRestaurants() {
+      syncDynamicSavedListFilters();
       document.querySelectorAll('.cat-filter-btn').forEach(btn => {
         const active = btn.dataset.cat === restCategoryFilter;
         btn.className = `cat-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
@@ -3078,6 +3192,7 @@
 
     // TAB 3: SAVED PLACES ('후쿠오카더들리')
     function renderSavedRecommendations() {
+      syncDynamicSavedListFilters();
       document.querySelectorAll('.saved-list-btn').forEach(btn => {
         const active = btn.dataset.savedList === savedListFilter;
         btn.className = `saved-list-btn px-3 py-1 rounded-lg text-xs font-bold transition ${
@@ -3277,14 +3392,101 @@
 
     function populateSchedulePlaceSelect(selectedId = '') {
       const sel = document.getElementById('schedPlaceId');
-      sel.innerHTML = `<option value="">직접 입력 (숙소 좌표 기준)</option><option value="hotel">숙소 (${state.hotel.name})</option>` +
+      sel.innerHTML = `<option value="">직접 입력 (숙소 좌표 기준)</option><option value="hotel">숙소 (${state.hotel.name})</option><option value="airport_fuk">✈ 후쿠오카 공항 (FUK)</option>` +
         state.restaurants.map(r => `<option value="${r.id}">${r.saved ? '★ ' : ''}${r.name} (${r.area})</option>`).join('');
       sel.value = selectedId || '';
+    }
+
+    function setScheduleFlightMode(isFlight) {
+      const genBtn = document.getElementById('schedModeGeneralBtn');
+      const fltBtn = document.getElementById('schedModeFlightBtn');
+      const fltSec = document.getElementById('flightFieldsSection');
+      if (isFlight) {
+        genBtn.className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        fltBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow-2xs transition';
+        fltSec.classList.remove('hidden');
+        document.getElementById('schedCategory').value = '항공편';
+        if (!document.getElementById('schedPlaceId').value || document.getElementById('schedPlaceId').value === 'hotel') {
+          document.getElementById('schedPlaceId').value = 'airport_fuk';
+        }
+      } else {
+        genBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition';
+        fltBtn.className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-sky-700 transition';
+        fltSec.classList.add('hidden');
+        if (document.getElementById('schedCategory').value === '항공편') {
+          document.getElementById('schedCategory').value = '식사';
+        }
+      }
+    }
+
+    function syncHotelToSchedule(hotel) {
+      if (!hotel || !state || !Array.isArray(state.days) || state.days.length === 0) return;
+      const partyVal = state.partyFilter === 'all' ? '2' : state.partyFilter;
+
+      // Update any existing hotel schedule items across all days
+      state.days.forEach(day => {
+        if (!Array.isArray(day.items)) return;
+        day.items.forEach(it => {
+          if (it.placeId === 'hotel' && (it.isHotelAuto || it.category === '숙소')) {
+            if (it.title.includes('체크아웃')) {
+              it.title = `${hotel.name} 체크아웃`;
+            } else if (it.title.includes('체크인') || it.title.includes('짐')) {
+              it.title = `${hotel.name} 체크인 · 짐 보관`;
+            } else {
+              it.title = `${hotel.name}`;
+            }
+            if (hotel.address) it.memo = hotel.address;
+          }
+        });
+      });
+
+      // Ensure Day 1 has check-in item
+      const day1 = state.days[0];
+      const hasCheckIn = day1.items.some(it => it.placeId === 'hotel' && (it.category === '숙소' || it.isHotelAuto));
+      if (!hasCheckIn) {
+        day1.items.push({
+          id: 's_hotel_in_' + Date.now(),
+          time: '15:00',
+          partySize: partyVal,
+          placeId: 'hotel',
+          title: `${hotel.name} 체크인 · 짐 보관`,
+          category: '숙소',
+          transportMode: 'auto',
+          bookingStatus: '예약완료',
+          memo: hotel.address || '숙소 체크인 및 짐 보관',
+          isHotelAuto: true
+        });
+      }
+
+      // Ensure Last Day has check-out item when 2+ days exist
+      if (state.days.length >= 2) {
+        const lastDay = state.days[state.days.length - 1];
+        const hasCheckOut = lastDay.items.some(it => it.placeId === 'hotel' && (it.title.includes('체크아웃') || it.isHotelAuto));
+        if (!hasCheckOut) {
+          lastDay.items.push({
+            id: 's_hotel_out_' + (Date.now() + 1),
+            time: '11:00',
+            partySize: partyVal,
+            placeId: 'hotel',
+            title: `${hotel.name} 체크아웃`,
+            category: '숙소',
+            transportMode: 'auto',
+            bookingStatus: '불필요',
+            memo: hotel.address || '숙소 체크아웃 및 짐 보관',
+            isHotelAuto: true
+          });
+        }
+      }
     }
 
     function openScheduleModal(editId = null) {
       populateSchedulePlaceSelect();
       document.getElementById('schedEditId').value = editId || '';
+      document.getElementById('schedFlightNo').value = '';
+      document.getElementById('schedFlightArrival').value = '';
+      document.getElementById('schedFlightRoute').value = '';
+      document.getElementById('schedFlightTerminal').value = '';
+
       if (editId) {
         const day = state.days.find(d => d.id === state.activeDayId);
         const item = day && day.items.find(i => i.id === editId);
@@ -3298,6 +3500,13 @@
           document.getElementById('schedTransport').value = item.transportMode || 'auto';
           document.getElementById('schedBookingStatus').value = item.bookingStatus;
           document.getElementById('schedMemo').value = item.memo || '';
+          if (item.flightInfo) {
+            document.getElementById('schedFlightNo').value = item.flightInfo.flightNo || '';
+            document.getElementById('schedFlightArrival').value = item.flightInfo.arrival || '';
+            document.getElementById('schedFlightRoute').value = item.flightInfo.route || '';
+            document.getElementById('schedFlightTerminal').value = item.flightInfo.terminal || '';
+          }
+          setScheduleFlightMode(item.category === '항공편' || !!item.flightInfo);
         }
       } else {
         document.getElementById('scheduleModalTitle').textContent = '새 일정 추가';
@@ -3308,7 +3517,12 @@
         document.getElementById('schedTransport').value = state.transportMode || 'auto';
         document.getElementById('schedBookingStatus').value = '예약필요';
         document.getElementById('schedMemo').value = '';
+        setScheduleFlightMode(false);
       }
+      const sSearch = document.getElementById('schedPlaceSearchInput');
+      const sRes = document.getElementById('schedPlaceSearchResults');
+      if (sSearch) sSearch.value = '';
+      if (sRes) { sRes.classList.add('hidden'); sRes.innerHTML = ''; }
       openModal('scheduleModal');
     }
 
@@ -3623,9 +3837,11 @@
         } else {
           state.hotel = { id: 'hotel_miyako', name: '미야코 호텔 하카타', address: '福岡県福岡市博多区博多駅東 2-1-1', lat: 33.5900, lng: 130.4218 };
         }
+        const syncChk = document.getElementById('autoSyncHotelSchedule');
+        if (!syncChk || syncChk.checked) syncHotelToSchedule(state.hotel);
         closeModal('hotelModal');
         renderAll();
-        showToast(`기준 숙소를 '${state.hotel.name}'(으)로 변경했습니다.`);
+        showToast(`기준 숙소를 '${state.hotel.name}'(으)로 변경하고 일정에 자동 반영했습니다.`);
         return;
       }
 
@@ -3690,6 +3906,185 @@
       return null;
     }
 
+    const KO_TO_EN_MAP = [
+      ['JR 규슈', 'JR Kyushu'], ['JR큐슈', 'JR Kyushu'], ['규슈', 'Kyushu'], ['큐슈', 'Kyushu'],
+      ['그랜드 하얏트', 'Grand Hyatt'], ['하얏트', 'Hyatt'], ['리츠칼튼', 'Ritz-Carlton'], ['리츠 칼튼', 'Ritz-Carlton'],
+      ['솔라리아 니시테츠', 'Solaria Nishitetsu'], ['니시테츠', 'Nishitetsu'], ['솔라리아', 'Solaria'], ['크룸', 'Croom'],
+      ['도미인', 'Dormy Inn'], ['미츠이 가든', 'Mitsui Garden'], ['미쓰이 가든', 'Mitsui Garden'], ['미츠이가든', 'Mitsui Garden'],
+      ['더 블러썸', 'The Blossom'], ['더 블라썸', 'The Blossom'], ['블러썸', 'Blossom'], ['블라썸', 'Blossom'],
+      ['프리미어', 'Premier'], ['주오', 'Chuo'], ['센트럴', 'Central'],
+      ['포르자', 'Forza'], ['리치몬드', 'Richmond'], ['오리엔탈', 'Oriental'], ['익스프레스', 'Express'],
+      ['다이와 로이넷', 'Daiwa Roynet'], ['다이와로이넷', 'Daiwa Roynet'], ['로이넷', 'Roynet'],
+      ['토요코인', 'Toyoko Inn'], ['도요코인', 'Toyoko Inn'], ['아파', 'APA'], ['APA', 'APA'],
+      ['컴포트', 'Comfort'], ['워싱턴', 'Washington'], ['캐널시티', 'Canal City'], ['캐널 시티', 'Canal City'],
+      ['엑셀', 'Excel'], ['도큐 스테이', 'Tokyu Stay'], ['토큐 스테이', 'Tokyu Stay'], ['도큐', 'Tokyu'], ['토큐', 'Tokyu'],
+      ['칸데오', 'Candeo'], ['소테츠', 'Sotetsu'], ['그랜드 프레사', 'Grand Fresa'], ['프레사', 'Fresa'],
+      ['베셀', 'Vessel'], ['네스트', 'Nest'], ['더 라이블리', 'The Lively'], ['라이블리', 'Lively'],
+      ['몬테레이', 'Monterey'], ['크라운 플라자', 'Crowne Plaza'], ['미야코', 'Miyako'], ['닛코', 'Nikko'],
+      ['하카타 그린', 'Hakata Green'], ['그린 호텔', 'Green Hotel'], ['비아인', 'Via Inn'], ['비아 인', 'Via Inn'],
+      ['힐튼', 'Hilton'], ['씨호크', 'Sea Hawk'], ['시호크', 'Sea Hawk'], ['프린스', 'Prince'], ['뉴오타니', 'New Otani'],
+      ['크로스 라이프', 'Cross Life'], ['크로스라이프', 'Cross Life'], ['퀸텟사', 'Quintessa'], ['윙 인터내셔널', 'Wing International'],
+      ['치쿠시구치', 'Chikushiguchi'], ['하카타구치', 'Hakataguchi'], ['에키마에', 'Ekimae'], ['에키미나미', 'Ekiminami'],
+      ['하카타역', 'Hakata Station'], ['하카타', 'Hakata'], ['텐진', 'Tenjin'], ['천진', 'Tenjin'],
+      ['나카스', 'Nakasu'], ['기온', 'Gion'], ['다이묘', 'Daimyo'], ['모모치', 'Momochi'], ['오호리', 'Ohori'],
+      ['후쿠오카', 'Fukuoka'], ['유후인', 'Yufuin'], ['벳푸', 'Beppu'], ['구마모토', 'Kumamoto'], ['나가사키', 'Nagasaki'],
+      ['도쿄', 'Tokyo'], ['신주쿠', 'Shinjuku'], ['시부야', 'Shibuya'], ['긴자', 'Ginza'], ['아사쿠사', 'Asakusa'], ['우에노', 'Ueno'],
+      ['오사카', 'Osaka'], ['난바', 'Namba'], ['우메다', 'Umeda'], ['신사이바시', 'Shinsaibashi'], ['교토', 'Kyoto'],
+      ['삿포로', 'Sapporo'], ['스스키노', 'Susukino'], ['오타루', 'Otaru'], ['오키나와', 'Okinawa'], ['나하', 'Naha'],
+      ['이치란', 'Ichiran'], ['잇푸도', 'Ippudo'], ['모츠나베', 'Motsunabe'], ['라쿠텐치', 'Rakutenchi'],
+      ['야키니쿠', 'Yakiniku'], ['야키토리', 'Yakitori'], ['스시', 'Sushi'], ['라멘', 'Ramen'], ['우동', 'Udon'],
+      ['돈키호테', 'Don Quijote'], ['파르코', 'PARCO'], ['한큐', 'Hankyu'], ['다이마루', 'Daimaru'], ['이와타야', 'Iwataya'],
+      ['다자이후', 'Dazaifu'], ['텐만구', 'Tenmangu'], ['라라포트', 'LaLaport'], ['후쿠오카 타워', 'Fukuoka Tower'],
+      ['오호리 공원', 'Ohori Park'], ['공원', 'Park'], ['타워', 'Tower'], ['신사', 'Shrine'], ['시장', 'Market'],
+      ['스타벅스', 'Starbucks'], ['블루보틀', 'Blue Bottle'], ['카페', 'Cafe'], ['본점', 'Main'],
+      ['도톤보리', 'Dotonbori'], ['유니버설', 'Universal Studios'], ['디즈니', 'Disney'], ['팀랩', 'teamLab'],
+      ['스테이션', 'Station'], ['호텔', 'Hotel'], ['료칸', 'Ryokan'], ['리조트', 'Resort'], ['인', 'Inn']
+    ];
+
+    const KO_TO_JA_MAP = [
+      ['도미인', 'ドーミーイン'], ['미츠이 가든', '三井ガーデン'], ['미쓰이 가든', '三井ガーデン'], ['미츠이가든', '三井ガーデン'],
+      ['블러썸', 'ブラッサム'], ['블라썸', 'ブラッサム'], ['포르자', 'フォルツァ'], ['리치몬드', 'リッチモンド'],
+      ['니시테츠', '西鉄'], ['솔라리아', 'ソラリア'], ['크룸', 'クルーム'], ['오리엔탈', 'オリエンタル'],
+      ['그랜드 하얏트', 'グランドハイアット'], ['하얏트', 'ハイアット'], ['리츠칼튼', 'リッツカールトン'],
+      ['다이와 로이넷', 'ダイワロイネット'], ['다이와로이넷', 'ダイワロイネット'], ['토요코인', '東横INN'], ['도요코인', '東横INN'],
+      ['컴포트', 'コンフォート'], ['워싱턴', 'ワシントン'], ['캐널시티', 'キャナルシティ'], ['칸데오', 'カンデオ'],
+      ['소테츠', '相鉄'], ['베셀', 'ベッセル'], ['네스트', 'ネスト'], ['라이블리', 'ライブリー'], ['몬테레이', 'モントレ'],
+      ['미야코', '都ホテル'], ['닛코', 'ホテル日航'], ['비아인', 'ヴィアイン'], ['힐튼', 'ヒルトン'], ['프린스', 'プリンス'],
+      ['치쿠시구치', '筑紫口'], ['하카타구치', '博多口'], ['에키마에', '駅前'], ['하카타역', '博多駅'],
+      ['하카타', '博多'], ['텐진', '天神'], ['나카스', '中洲'], ['기온', '祇園'], ['후쿠오카', '福岡'],
+      ['유후인', '由布院'], ['도쿄', '東京'], ['신주쿠', '新宿'], ['시부야', '渋谷'], ['긴자', '銀座'],
+      ['오사카', '大阪'], ['난바', '難波'], ['우메다', '梅田'], ['교토', '京都'], ['삿포로', '札幌'], ['오키나와', '沖縄'],
+      ['호텔', 'ホテル'], ['료칸', '旅館']
+    ];
+
+    function translateQueryTerms(str, mapList) {
+      let out = str;
+      for (const [ko, target] of mapList) {
+        if (out.includes(ko)) out = out.split(ko).join(' ' + target + ' ');
+      }
+      return out.replace(/\s+/g, ' ').trim();
+    }
+
+    function buildKoreanSearchVariants(raw) {
+      const variants = [];
+      const en = translateQueryTerms(raw, KO_TO_EN_MAP);
+      const ja = translateQueryTerms(raw, KO_TO_JA_MAP);
+      const hasHangul = /[가-힣]/.test(raw);
+      if (en && en !== raw && !/[가-힣]/.test(en)) variants.push(en);
+      if (ja && ja !== raw && !/[가-힣]/.test(ja)) variants.push(ja);
+      if (en && en !== raw && !variants.includes(en)) variants.push(en.replace(/[가-힣]+/g, '').replace(/\s+/g, ' ').trim());
+      if (ja && ja !== raw && !variants.includes(ja)) variants.push(ja.replace(/[가-힣]+/g, '').replace(/\s+/g, ' ').trim());
+      variants.push(raw);
+      // If user typed a short Korean hotel name with no city, add current trip city hint (Fukuoka)
+      if (hasHangul && variants[0] && !/fukuoka|hakata|tenjin|tokyo|osaka|sapporo|kyoto|okinawa|seoul|busan|jeju|福岡|博多|東京|大阪|札幌/i.test(variants[0])) {
+        variants.splice(1, 0, variants[0] + ' Fukuoka');
+      }
+      return [...new Set(variants.filter(v => v && v.length >= 2))].slice(0, 3);
+    }
+
+    async function searchPlacesMultilingual(q, preferHotel = false) {
+      const directCoords = parseGoogleMapsCoords(q);
+      if (directCoords) {
+        let nm = '구글 지도 위치';
+        const m = q.match(/\/place\/([^\/]+)\//);
+        if (m) {
+          try { nm = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) {}
+        }
+        return [{ name: nm, addr: `${directCoords.lat.toFixed(5)}, ${directCoords.lng.toFixed(5)}`, lat: directCoords.lat, lng: directCoords.lng, score: 100 }];
+      }
+
+      const queries = buildKoreanSearchVariants(q);
+      const biasLat = (state && state.hotel && state.hotel.lat) ? state.hotel.lat : 33.5902;
+      const biasLng = (state && state.hotel && state.hotel.lng) ? state.hotel.lng : 130.4207;
+      const results = [];
+      const seenKeys = new Set();
+
+      const addCandidate = (name, addr, lat, lng, score) => {
+        if (!isFinite(lat) || !isFinite(lng)) return;
+        const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        results.push({ name: name || q, addr: addr || '', lat, lng, score });
+      };
+
+      try {
+        const fetchPromises = [];
+        queries.forEach((variant, vIdx) => {
+          fetchPromises.push(
+            (async () => {
+              try {
+                const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(variant)}&limit=5&lat=${biasLat}&lon=${biasLng}`);
+                const data = await r.json();
+                if (!data || !Array.isArray(data.features)) return;
+                data.features.forEach(f => {
+                  const p = f.properties || {};
+                  const c = (f.geometry && f.geometry.coordinates) || [];
+                  const lng = parseFloat(c[0]);
+                  const lat = parseFloat(c[1]);
+                  const nm = p.name || p.street || variant;
+                  const addrParts = [p.country, p.state, p.city, p.district, p.street, p.housenumber].filter(Boolean);
+                  const isH = preferHotel && (p.osm_value === 'hotel' || p.osm_value === 'hostel' || /hotel|inn|호텔|ホテル|旅館/i.test(nm)) ? 10 : (p.name ? 4 : 1);
+                  addCandidate(nm, addrParts.join(' '), lat, lng, isH - vIdx);
+                });
+              } catch (err) {}
+            })()
+          );
+          fetchPromises.push(
+            (async () => {
+              try {
+                const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ko,ja,en&q=${encodeURIComponent(variant)}`);
+                const items = await r.json();
+                if (!Array.isArray(items)) return;
+                items.forEach(it => {
+                  const lat = parseFloat(it.lat);
+                  const lng = parseFloat(it.lon);
+                  const nm = it.name || (it.display_name ? it.display_name.split(',')[0] : variant);
+                  const isH = preferHotel && (it.type === 'hotel' || it.class === 'tourism' || /hotel|inn|호텔|ホテル|旅館/i.test(nm)) ? 10 : (it.name ? 4 : 1);
+                  addCandidate(nm, it.display_name || '', lat, lng, isH - vIdx);
+                });
+              } catch (err) {}
+            })()
+          );
+        });
+        await Promise.allSettled(fetchPromises);
+      } catch (err) {}
+
+      results.sort((a, b) => b.score - a.score);
+      return results.slice(0, 6);
+    }
+
+    function syncDynamicSavedListFilters() {
+      const listSet = new Set(['하카타 맛집', 'Saved places', '후쿠오카더들리']);
+      if (state && Array.isArray(state.restaurants)) {
+        state.restaurants.forEach(r => {
+          if (Array.isArray(r.savedLists)) {
+            r.savedLists.forEach(l => { if (l && l.trim()) listSet.add(l.trim()); });
+          }
+        });
+      }
+      const allLists = Array.from(listSet);
+
+      const bar = document.getElementById('savedListFilterBar');
+      if (bar) {
+        bar.innerHTML = [
+          `<button type="button" data-saved-list="all" class="saved-list-btn px-3 py-1 rounded-lg text-xs transition ${savedListFilter === 'all' ? 'font-bold bg-amber-400 text-slate-950' : 'font-semibold bg-white/15 hover:bg-white/25 text-white'}">전체 저장 장소</button>`,
+          ...allLists.map(l => `<button type="button" data-saved-list="${l.replace(/"/g, '&quot;')}" class="saved-list-btn px-3 py-1 rounded-lg text-xs transition ${savedListFilter === l ? 'font-bold bg-amber-400 text-slate-950' : 'font-semibold bg-white/15 hover:bg-white/25 text-white'}">${l}</button>`)
+        ].join('');
+      }
+
+      const areaSel = document.getElementById('restAreaFilter');
+      if (areaSel) {
+        const curVal = areaSel.value;
+        areaSel.innerHTML = `
+          <option value="all">모든 권역 / 저장목록</option>
+          <option value="하카타 도보권">하카타역 권역</option>
+          <option value="텐진·다이묘">텐진·다이묘</option>
+          ${allLists.map(l => `<option value="list:${l.replace(/"/g, '&quot;')}">목록: ${l}</option>`).join('')}
+        `;
+        if (Array.from(areaSel.options).some(o => o.value === curVal)) areaSel.value = curVal;
+      }
+    }
+
     async function searchHotelByName() {
       const q = (document.getElementById('hotelSearchQuery').value || '').trim();
       const box = document.getElementById('hotelSearchResults');
@@ -3698,25 +4093,83 @@
         return;
       }
       box.classList.remove('hidden');
-      box.innerHTML = '<div class="text-xs text-slate-500 px-2 py-2">숙소 위치를 검색하는 중...</div>';
+      box.innerHTML = '<div class="text-xs text-slate-500 px-2 py-2">한글·영문·일본어 지도로 숙소 위치를 찾는 중...</div>';
+
+      const queries = buildKoreanSearchVariants(q);
+      const biasLat = (state && state.hotel && state.hotel.lat) ? state.hotel.lat : 33.5902;
+      const biasLng = (state && state.hotel && state.hotel.lng) ? state.hotel.lng : 130.4207;
+      const results = [];
+      const seenKeys = new Set();
+
+      const addCandidate = (name, addr, lat, lng, isHotelScore) => {
+        if (!isFinite(lat) || !isFinite(lng)) return;
+        const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        results.push({ name: name || q, addr: addr || '', lat, lng, score: isHotelScore });
+      };
+
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ko,ja,en&q=${encodeURIComponent(q)}`);
-        const items = await res.json();
-        if (!Array.isArray(items) || items.length === 0) {
-          box.innerHTML = '<div class="text-xs text-rose-600 px-2 py-2">검색 결과가 없습니다. 영문/일본어 이름이나 구글 지도 링크 붙여넣기를 이용해 보세요.</div>';
-          return;
-        }
-        box.innerHTML = items.map((it, idx) => {
-          const shortName = (it.name || it.display_name.split(',')[0] || q).replace(/"/g, '&quot;');
-          const addr = (it.display_name || '').replace(/"/g, '&quot;');
-          return `<button type="button" data-pick-hotel-idx="${idx}" data-pick-name="${shortName}" data-pick-addr="${addr}" data-pick-lat="${it.lat}" data-pick-lng="${it.lon}" class="hotel-pick-result w-full text-left px-3 py-2 rounded-xl bg-stone-50 hover:bg-sky-50 border border-stone-200 hover:border-sky-300 transition">
-            <div class="text-xs font-bold text-slate-900">${shortName}</div>
-            <div class="text-[11px] text-slate-500 truncate">${addr}</div>
-          </button>`;
-        }).join('');
-      } catch (e) {
-        box.innerHTML = '<div class="text-xs text-rose-600 px-2 py-2">검색 연결에 실패했습니다. 아래 구글 지도 링크 붙여넣기 또는 지도 클릭을 이용해 주세요.</div>';
+        const fetchPromises = [];
+        queries.forEach((variant, vIdx) => {
+          fetchPromises.push(
+            (async () => {
+              try {
+                const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(variant)}&limit=5&lat=${biasLat}&lon=${biasLng}`);
+                const data = await r.json();
+                if (!data || !Array.isArray(data.features)) return;
+                data.features.forEach(f => {
+                  const p = f.properties || {};
+                  const c = (f.geometry && f.geometry.coordinates) || [];
+                  const lng = parseFloat(c[0]);
+                  const lat = parseFloat(c[1]);
+                  const nm = p.name || p.street || variant;
+                  const addrParts = [p.country, p.state, p.city, p.district, p.street, p.housenumber].filter(Boolean);
+                  const isH = (p.osm_value === 'hotel' || p.osm_value === 'hostel' || p.osm_value === 'guest_house' || /hotel|inn|호텔|ホテル|旅館/i.test(nm)) ? 10 : 1;
+                  addCandidate(nm, addrParts.join(' '), lat, lng, isH - vIdx);
+                });
+              } catch (err) {}
+            })()
+          );
+          fetchPromises.push(
+            (async () => {
+              try {
+                const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ko,ja,en&q=${encodeURIComponent(variant)}`);
+                const items = await r.json();
+                if (!Array.isArray(items)) return;
+                items.forEach(it => {
+                  const lat = parseFloat(it.lat);
+                  const lng = parseFloat(it.lon);
+                  const nm = it.name || (it.display_name ? it.display_name.split(',')[0] : variant);
+                  const isH = (it.type === 'hotel' || it.class === 'tourism' || /hotel|inn|호텔|ホテル|旅館/i.test(nm)) ? 10 : 1;
+                  addCandidate(nm, it.display_name || '', lat, lng, isH - vIdx);
+                });
+              } catch (err) {}
+            })()
+          );
+        });
+        await Promise.allSettled(fetchPromises);
+      } catch (err) {}
+      results.sort((a, b) => b.score - a.score);
+      const top = results.slice(0, 6);
+      const gmapsFallbackHtml = `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-semibold text-amber-900 transition">
+        <span>찾는 숙소가 없나요? 구글 지도에서 '${q.replace(/</g, '&lt;')}' 열기 ↗</span>
+        <span class="text-[10px] text-amber-700">링크 복사→아래 붙여넣기</span>
+      </a>`;
+
+      if (top.length === 0) {
+        box.innerHTML = `<div class="text-xs text-rose-600 px-2 py-1.5">검색 결과가 없습니다. 지역명을 함께 적거나(예: 도미인 하카타) 아래 구글 지도 링크 붙여넣기를 이용해 주세요.</div>${gmapsFallbackHtml}`;
+        return;
       }
+
+      box.innerHTML = top.map((it, idx) => {
+        const safeName = it.name.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        const safeAddr = it.addr.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        return `<button type="button" data-pick-hotel-idx="${idx}" data-pick-name="${safeName}" data-pick-addr="${safeAddr}" data-pick-lat="${it.lat}" data-pick-lng="${it.lng}" class="hotel-pick-result w-full text-left px-3 py-2 rounded-xl bg-stone-50 hover:bg-sky-50 border border-stone-200 hover:border-sky-300 transition">
+          <div class="text-xs font-bold text-slate-900">${safeName}</div>
+          <div class="text-[11px] text-slate-500 truncate">${safeAddr || '좌표 확인됨'}</div>
+        </button>`;
+      }).join('') + gmapsFallbackHtml;
     }
 
     document.getElementById('hotelSearchBtn').addEventListener('click', searchHotelByName);
@@ -3748,6 +4201,177 @@
       }
     });
 
+    async function searchSchedulePlace() {
+      const q = (document.getElementById('schedPlaceSearchInput').value || '').trim();
+      const box = document.getElementById('schedPlaceSearchResults');
+      if (!q) {
+        showToast('검색할 식당·장소 이름이나 구글 지도 링크를 입력해 주세요.');
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="text-xs text-slate-500 px-2 py-1.5">한글·영문·일본어 지도로 장소를 찾는 중...</div>';
+      const top = await searchPlacesMultilingual(q, false);
+      const gmapsFallback = `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-200 text-[11px] font-semibold text-amber-900 transition">
+        <span>구글 지도에서 '${q.replace(/</g, '&lt;')}' 열기 ↗</span>
+        <span class="text-[10px] text-amber-700">링크 복사→위 칸 붙여넣기</span>
+      </a>`;
+      if (top.length === 0) {
+        box.innerHTML = `<div class="text-xs text-rose-600 px-2 py-1">검색 결과가 없습니다. 구글 지도 링크를 위 칸에 붙여넣어 보세요.</div>${gmapsFallback}`;
+        return;
+      }
+      box.innerHTML = top.map((it, idx) => {
+        const safeName = it.name.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        const safeAddr = it.addr.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        return `<button type="button" data-pick-sched-idx="${idx}" data-pick-name="${safeName}" data-pick-addr="${safeAddr}" data-pick-lat="${it.lat}" data-pick-lng="${it.lng}" class="sched-pick-result w-full text-left px-2.5 py-1.5 rounded-lg bg-white hover:bg-sky-50 border border-amber-200 hover:border-sky-300 transition">
+          <div class="text-xs font-bold text-slate-900">${safeName} <span class="text-[10px] font-semibold text-sky-700">+ 자동 등록</span></div>
+          <div class="text-[11px] text-slate-500 truncate">${safeAddr || '좌표 확인됨'}</div>
+        </button>`;
+      }).join('') + gmapsFallback;
+    }
+
+    function autoRegisterSearchedPlace(name, addr, lat, lng, listName = '일정 검색 추가', catOverride = null) {
+      const existing = state.restaurants.find(r =>
+        r.name.toLowerCase() === name.toLowerCase() ||
+        (Math.abs(r.lat - lat) < 0.00025 && Math.abs(r.lng - lng) < 0.00025)
+      );
+      if (existing) {
+        if (!Array.isArray(existing.savedLists)) existing.savedLists = [];
+        if (listName && !existing.savedLists.includes(listName)) existing.savedLists.push(listName);
+        existing.saved = true;
+        return existing;
+      }
+      const distFromHotel = getDistanceMeters(state.hotel.lat, state.hotel.lng, lat, lng);
+      const areaGuess = distFromHotel <= 1400 ? '하카타 도보권' : '기타 권역';
+      const newRest = {
+        id: 'r_auto_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        name,
+        category: catOverride || '저장한 맛집·쇼핑',
+        area: areaGuess,
+        saved: true,
+        savedLists: listName ? [listName] : ['일정 검색 추가'],
+        rating: '검색 등록',
+        hours: '영업시간 확인 필요',
+        openStart: 11,
+        openEnd: 22,
+        bookable: '확인 필요',
+        bookingStatus: '확인 필요',
+        bookingUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`,
+        costJpy: 0,
+        drinks: '현장 확인',
+        partySizes: ['1', '2', '4'],
+        lat,
+        lng,
+        memo: addr || '검색으로 자동 등록된 장소'
+      };
+      state.restaurants.unshift(newRest);
+      return newRest;
+    }
+
+    document.getElementById('schedPlaceSearchBtn').addEventListener('click', searchSchedulePlace);
+    document.getElementById('schedPlaceSearchInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); searchSchedulePlace(); }
+    });
+    document.getElementById('schedPlaceSearchInput').addEventListener('input', e => {
+      const raw = e.target.value;
+      if (parseGoogleMapsCoords(raw)) searchSchedulePlace();
+    });
+    document.getElementById('schedPlaceSearchResults').addEventListener('click', e => {
+      const btn = e.target.closest('.sched-pick-result');
+      if (!btn) return;
+      const name = btn.dataset.pickName;
+      const addr = btn.dataset.pickAddr;
+      const lat = parseFloat(btn.dataset.pickLat);
+      const lng = parseFloat(btn.dataset.pickLng);
+      const reg = autoRegisterSearchedPlace(name, addr, lat, lng, '일정 검색 추가');
+      populateSchedulePlaceSelect(reg.id);
+      document.getElementById('schedTitle').value = reg.name;
+      if (!document.getElementById('schedMemo').value.trim() && addr) {
+        document.getElementById('schedMemo').value = addr;
+      }
+      document.getElementById('schedPlaceSearchResults').classList.add('hidden');
+      syncDynamicSavedListFilters();
+      showToast(`'${reg.name}'을(를) 장소 DB에 자동 등록하고 일정에 연동했습니다.`);
+    });
+
+    function openImportMapsModal() {
+      document.getElementById('importListNameInput').value = '';
+      document.getElementById('importListTextarea').value = '';
+      document.getElementById('importMapsCsvInput').value = '';
+      const prog = document.getElementById('importMapsProgress');
+      prog.classList.add('hidden');
+      prog.textContent = '';
+      openModal('importMapsListModal');
+    }
+    document.getElementById('openImportMapsModalBtn').addEventListener('click', openImportMapsModal);
+    document.getElementById('openImportMapsModalBtn2').addEventListener('click', openImportMapsModal);
+
+    document.getElementById('importMapsCsvInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!document.getElementById('importListNameInput').value.trim()) {
+        document.getElementById('importListNameInput').value = file.name.replace(/\.csv$/i, '');
+      }
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const lines = String(ev.target.result || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const extracted = [];
+        lines.forEach((line, idx) => {
+          if (idx === 0 && /title|제목|name|url/i.test(line)) return;
+          const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
+          const urlCol = cols.find(c => /^https?:\/\//i.test(c));
+          const titleCol = cols[0] || '';
+          if (urlCol && parseGoogleMapsCoords(urlCol)) extracted.push(urlCol);
+          else if (titleCol) extracted.push(titleCol);
+        });
+        if (extracted.length > 0) {
+          document.getElementById('importListTextarea').value = extracted.join('\n');
+          showToast(`CSV에서 ${extracted.length}개 장소를 불러왔습니다. 아래 연동 버튼을 누르세요.`);
+        } else {
+          showToast('CSV에서 장소 이름을 찾지 못했습니다.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('runImportMapsListBtn').addEventListener('click', async () => {
+      const listName = document.getElementById('importListNameInput').value.trim();
+      const catVal = document.getElementById('importListCategorySelect').value;
+      const lines = document.getElementById('importListTextarea').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!listName) {
+        showToast('새 구글지도 목록 이름을 입력해 주세요.');
+        return;
+      }
+      if (lines.length === 0) {
+        showToast('연동할 장소 이름이나 구글 지도 링크를 1개 이상 입력해 주세요.');
+        return;
+      }
+      const btn = document.getElementById('runImportMapsListBtn');
+      const prog = document.getElementById('importMapsProgress');
+      btn.disabled = true;
+      prog.classList.remove('hidden');
+
+      let added = 0;
+      let failed = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        prog.textContent = `좌표 검색 및 연동 중... (${i + 1} / ${lines.length}) : ${line.slice(0, 32)}`;
+        const matches = await searchPlacesMultilingual(line, false);
+        if (matches.length > 0) {
+          const top = matches[0];
+          const displayName = /^https?:\/\//i.test(line) ? top.name : (line.length <= 40 ? line : top.name);
+          autoRegisterSearchedPlace(displayName, top.addr, top.lat, top.lng, listName, catVal);
+          added++;
+        } else {
+          failed++;
+        }
+      }
+      btn.disabled = false;
+      savedListFilter = listName;
+      closeModal('importMapsListModal');
+      renderAll();
+      showToast(`'${listName}' 목록에 ${added}곳을 연동했습니다${failed > 0 ? ` (좌표 미확인 ${failed}곳 제외)` : ''}.`);
+    });
+
     document.getElementById('openHotelModalBtn').addEventListener('click', () => {
       document.getElementById('customHotelName').value = state.hotel.name || '';
       document.getElementById('customHotelAddress').value = state.hotel.address || '';
@@ -3762,6 +4386,37 @@
     document.getElementById('openDataModalBtn').addEventListener('click', () => {
       document.getElementById('jpyRateInput').value = state.jpyRate;
       openModal('dataModal');
+    });
+
+    document.getElementById('schedModeGeneralBtn').addEventListener('click', () => setScheduleFlightMode(false));
+    document.getElementById('schedModeFlightBtn').addEventListener('click', () => {
+      setScheduleFlightMode(true);
+      if (!document.getElementById('schedTitle').value.trim()) {
+        document.getElementById('schedTitle').value = '후쿠오카 출국 항공편';
+      }
+      if (document.getElementById('schedBookingStatus').value === '예약필요') {
+        document.getElementById('schedBookingStatus').value = '예약완료';
+      }
+    });
+    document.getElementById('schedCategory').addEventListener('change', e => {
+      setScheduleFlightMode(e.target.value === '항공편');
+    });
+    document.querySelectorAll('.flight-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.flightPreset === 'icn_fuk') {
+          document.getElementById('schedFlightRoute').value = '인천(ICN) → 후쿠오카(FUK)';
+          document.getElementById('schedTime').value = '09:30';
+          document.getElementById('schedFlightArrival').value = '11:00';
+          document.getElementById('schedTitle').value = '출국 항공편 · 인천 → 후쿠오카';
+          document.getElementById('schedPlaceId').value = 'airport_fuk';
+        } else {
+          document.getElementById('schedFlightRoute').value = '후쿠오카(FUK) → 인천(ICN)';
+          document.getElementById('schedTime').value = '17:30';
+          document.getElementById('schedFlightArrival').value = '19:00';
+          document.getElementById('schedTitle').value = '귀국 항공편 · 후쿠오카 → 인천';
+          document.getElementById('schedPlaceId').value = 'airport_fuk';
+        }
+      });
     });
 
     document.getElementById('addDayBtn').addEventListener('click', () => {
@@ -3810,16 +4465,27 @@
       const day = state.days.find(d => d.id === state.activeDayId);
       if (!day) return;
       const editId = document.getElementById('schedEditId').value;
+      const catVal = document.getElementById('schedCategory').value;
+      const fNo = document.getElementById('schedFlightNo').value.trim();
+      const fArr = document.getElementById('schedFlightArrival').value.trim();
+      const fRoute = document.getElementById('schedFlightRoute').value.trim();
+      const fTerm = document.getElementById('schedFlightTerminal').value.trim();
+      const isFlight = catVal === '항공편' || !!(fNo || fRoute);
+      let titleVal = document.getElementById('schedTitle').value.trim();
+      if (!titleVal && isFlight) {
+        titleVal = `${fNo || '항공편'}${fRoute ? ' (' + fRoute + ')' : ''}`;
+      }
       const payload = {
         id: editId || 's_' + Date.now(),
         time: document.getElementById('schedTime').value,
         partySize: document.getElementById('schedParty').value,
-        placeId: document.getElementById('schedPlaceId').value,
-        title: document.getElementById('schedTitle').value.trim(),
-        category: document.getElementById('schedCategory').value,
+        placeId: document.getElementById('schedPlaceId').value || (isFlight ? 'airport_fuk' : 'hotel'),
+        title: titleVal,
+        category: isFlight ? '항공편' : catVal,
         transportMode: document.getElementById('schedTransport').value,
         bookingStatus: document.getElementById('schedBookingStatus').value,
-        memo: document.getElementById('schedMemo').value.trim()
+        memo: document.getElementById('schedMemo').value.trim(),
+        flightInfo: isFlight ? { flightNo: fNo, arrival: fArr, route: fRoute, terminal: fTerm } : null
       };
       if (editId) {
         const idx = day.items.findIndex(i => i.id === editId);
@@ -3882,9 +4548,11 @@
         lat: parseFloat(document.getElementById('customHotelLat').value),
         lng: parseFloat(document.getElementById('customHotelLng').value)
       };
+      const syncChk = document.getElementById('autoSyncHotelSchedule');
+      if (!syncChk || syncChk.checked) syncHotelToSchedule(state.hotel);
       closeModal('hotelModal');
       renderAll();
-      showToast('커스텀 숙소가 적용되었습니다.');
+      showToast(`'${state.hotel.name}' 숙소를 적용하고 일정(체크인·체크아웃)에 자동 반영했습니다.`);
     });
 
     document.getElementById('addChecklistForm').addEventListener('submit', e => {
