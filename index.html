@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>하카타 도보 중심 후쿠오카 여행 매니저 · 후쿠오카더들리</title>
+  <title>후쿠오카 올인원 여행 매니저 · 모든 이동수단 지원</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.5/firebase-app-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.5/firebase-firestore-compat.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
     body {
@@ -54,22 +57,104 @@
   </style>
 </head>
 <body class="min-h-screen antialiased">
+  <!-- GUEST SHARE ERROR / LOADING VIEW -->
+  <div id="guestStatusView" class="hidden min-h-screen flex items-center justify-center p-6">
+    <div class="bg-white rounded-2xl border border-stone-200 shadow-sm max-w-md w-full p-6 text-center space-y-3">
+      <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+        <i data-lucide="lock" class="w-6 h-6"></i>
+      </div>
+      <h2 id="guestStatusTitle" class="text-base font-bold text-slate-900">공유된 여행을 불러오는 중...</h2>
+      <p id="guestStatusDesc" class="text-xs text-slate-500 leading-relaxed">잠시만 기다려 주세요.</p>
+    </div>
+  </div>
+
+  <!-- HUB VIEW: Multi-Trip Archive -->
+  <div id="hubView" class="min-h-screen">
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-stone-200">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-rose-700 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="luggage" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">여행 일정 아카이브</h1>
+            <p class="text-xs text-slate-500">별도 페이지 생성 없이 모든 여행을 한곳에서 생성·관리·삭제하는 통합 매니저</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="cloudSyncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span> 로컬 모드
+          </span>
+          <button type="button" id="adminAuthBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i> 관리자 로그인
+          </button>
+          <button type="button" id="hubBackupBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 border border-stone-200 transition">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i> 전체 백업/복원
+          </button>
+          <button type="button" id="openNewTripModalBtn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i> 새 여행 추가
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <!-- Cloud Notice Banner -->
+      <section id="cloudNoticeBanner" class="bg-sky-50 border border-sky-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cloud" class="w-4 h-4 text-sky-600 shrink-0"></i>
+          <span id="cloudNoticeText">오른쪽 위 <b>관리자 로그인</b>을 누르면 실시간 클라우드 동기화와 여행별 비밀 공유 링크(비로그인 동행자 공동편집)가 활성화됩니다.</span>
+        </div>
+      </section>
+
+      <!-- Hub KPIs -->
+      <section class="grid grid-cols-3 gap-3" id="hubKpiStrip"></section>
+
+      <!-- Hub Filters & Search -->
+      <section class="bg-white p-3.5 rounded-2xl border border-stone-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-hub-filter="all" class="hub-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition">전체</button>
+          <button type="button" data-hub-filter="예정" class="hub-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition">예정된 여행</button>
+          <button type="button" data-hub-filter="다녀온 여행" class="hub-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition">다녀온 여행</button>
+        </div>
+        <div class="relative w-full sm:w-64">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5"></i>
+          <input type="text" id="hubSearchInput" placeholder="도시, 여행명, 키워드 검색..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400" />
+        </div>
+      </section>
+
+      <!-- Trip Cards Grid -->
+      <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="hubTripsGrid"></section>
+
+      <footer class="bg-stone-100/80 border border-stone-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span>새 여행을 추가하면 별도 URL을 만들 필요 없이 즉시 독립된 타임테이블·맛집·지도 공간이 생성됩니다.</span>
+        <button type="button" id="hubResetTripsBtn" class="text-xs font-semibold text-slate-600 hover:text-rose-700 underline">기본 목록 복원</button>
+      </footer>
+    </main>
+  </div>
+
+  <!-- TRIP MANAGER SHELL -->
+  <div id="tripManagerShell" class="hidden">
   <!-- Top App Header -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-stone-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-rose-700 text-white flex items-center justify-center shrink-0 shadow-sm">
-            <i data-lucide="compass" class="w-5 h-5"></i>
-          </div>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" id="backToHubBtn" title="여행 목록으로 돌아가기" class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-stone-100 hover:bg-stone-200 text-slate-800 border border-stone-200 shrink-0 transition">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> 목록
+          </button>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">후쿠오카 도보 여행 매니저</h1>
+              <select id="tripSwitcherSelect" aria-label="여행 전환" class="text-sm sm:text-base font-bold tracking-tight text-slate-900 bg-transparent border-b border-dashed border-stone-300 focus:outline-none pr-1 max-w-[200px] sm:max-w-[260px] truncate"></select>
+              <span id="guestTripTitle" class="hidden text-sm sm:text-base font-bold tracking-tight text-slate-900"></span>
+              <span id="tripLiveSyncPill" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> 실시간 공동편집
+              </span>
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-200">
                 <i data-lucide="bookmark" class="w-3 h-3"></i> 구글지도 3개 목록 연동 (하카타 맛집·Saved·더들리)
               </span>
             </div>
-            <p class="text-xs text-slate-500 truncate" id="headerHotelSummary">기준 숙소: 호텔 닛코 후쿠오카 · 하카타역 도보 우선</p>
+            <p class="text-xs text-slate-500 truncate" id="headerHotelSummary">기준 숙소: 호텔 닛코 후쿠오카 · 도보·지하철·버스·택시·렌터카 지원</p>
           </div>
         </div>
 
@@ -81,6 +166,16 @@
             <button type="button" data-party="2" class="party-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">2인</button>
             <button type="button" data-party="4" class="party-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">4인</button>
           </div>
+
+          <!-- Global Transport Mode Filter -->
+          <select id="globalTransportSelect" aria-label="기본 이동수단" class="text-xs font-semibold bg-sky-50 text-sky-900 border border-sky-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sky-400">
+            <option value="auto">이동: 자동 최적</option>
+            <option value="walk">이동: 도보</option>
+            <option value="subway">이동: 지하철</option>
+            <option value="bus">이동: 버스</option>
+            <option value="taxi">이동: 택시</option>
+            <option value="car">이동: 렌터카</option>
+          </select>
 
           <button type="button" id="openHotelModalBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 border border-stone-200 transition">
             <i data-lucide="bed-double" class="w-3.5 h-3.5"></i>
@@ -107,7 +202,7 @@
           <i data-lucide="star" class="w-4 h-4"></i> 저장 장소 비교추천
         </button>
         <button type="button" data-tab="map" class="nav-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
-          <i data-lucide="map-pin" class="w-4 h-4"></i> 지도·도보반경
+          <i data-lucide="map-pin" class="w-4 h-4"></i> 지도·이동반경
         </button>
         <button type="button" data-tab="checklist" class="nav-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
           <i data-lucide="check-square" class="w-4 h-4"></i> 예약·준비사항
@@ -163,7 +258,7 @@
                   <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 일정 연동 자동 재정렬
                 </div>
                 <h3 class="text-sm sm:text-base font-bold text-slate-900 mt-0.5">현재 동선 기준 추천 식당 후보</h3>
-                <p class="text-xs text-slate-500 mt-0.5" id="dynamicRecContext">마지막 일정 기준 도보 가까운 순으로 자동 계산됩니다.</p>
+                <p class="text-xs text-slate-500 mt-0.5" id="dynamicRecContext">마지막 일정 기준 선택한 이동수단(도보·지하철·버스·택시·렌터카)으로 빠른 순 자동 계산됩니다.</p>
               </div>
               <select id="recCategorySelect" class="text-xs font-medium bg-stone-50 border border-stone-200 rounded-lg px-2 py-1.5 text-slate-700">
                 <option value="all">전체 장르</option>
@@ -211,14 +306,14 @@
           </div>
           <select id="restAreaFilter" class="text-xs bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-slate-700">
             <option value="all">모든 권역 / 저장목록</option>
-            <option value="하카타 도보권">하카타 도보권 (우선)</option>
+            <option value="하카타 도보권">하카타역 권역</option>
             <option value="텐진·다이묘">텐진·다이묘</option>
             <option value="list:하카타 맛집">목록: 하카타 맛집</option>
             <option value="list:Saved places">목록: Saved places</option>
             <option value="list:후쿠오카더들리">목록: 후쿠오카더들리</option>
           </select>
           <select id="restSortSelect" class="text-xs bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-slate-700">
-            <option value="walk">숙소 도보 가까운 순</option>
+            <option value="walk">선택 이동수단 빠른 순</option>
             <option value="cost_asc">예상 비용 낮은 순</option>
             <option value="cost_desc">예상 비용 높은 순</option>
             <option value="saved">내 저장 장소 우선</option>
@@ -321,7 +416,7 @@
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-xs font-bold text-slate-700">지도 표시:</span>
           <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
-            <input type="checkbox" id="mapShowRadius" checked class="rounded text-slate-900" /> 도보 10분 반경 (800m)
+            <input type="checkbox" id="mapShowRadius" checked class="rounded text-slate-900" /> <span id="mapRadiusLabel">이동 10분 도달 반경</span>
           </label>
           <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
             <input type="checkbox" id="mapShowRoute" checked class="rounded text-slate-900" /> 선택 일차 동선 연결
@@ -346,7 +441,7 @@
           </div>
         </div>
         <div class="lg:col-span-4 bg-white rounded-2xl border border-stone-200 shadow-sm p-4 flex flex-col" style="max-height: 506px;">
-          <h3 class="text-sm font-bold text-slate-900 mb-2">숙소 기준 도보 거리 목록</h3>
+          <h3 class="text-sm font-bold text-slate-900 mb-2">숙소 기준 이동시간 목록</h3>
           <div class="overflow-y-auto space-y-2 pr-1 flex-1" id="mapPlaceList"></div>
         </div>
       </div>
@@ -391,6 +486,85 @@
     </section>
   </main>
 
+  </div><!-- /#tripManagerShell -->
+
+  <!-- MODAL: Add / Edit Trip (Hub) -->
+  <div id="tripModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-stone-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900" id="tripModalTitle">새 여행 추가</h3>
+        <button type="button" data-close-modal="tripModal" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="tripForm" class="space-y-3">
+        <input type="hidden" id="tripEditId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">여행 이름 *</label>
+            <input type="text" id="tripNameInput" required placeholder="예: 후쿠오카 가을 미식여행" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">상태</label>
+            <select id="tripStatusInput" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="예정">예정된 여행</option>
+              <option value="다녀온 여행">다녀온 여행</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">여행 기간</label>
+            <input type="text" id="tripDateInput" placeholder="예: 2027.05.01 - 2027.05.04" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">인원 · 지역 요약</label>
+            <input type="text" id="tripSubtitleInput" placeholder="예: 2인 · 하카타·텐진" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          </div>
+        </div>
+        <div id="tripTemplateSection">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">초기 데이터 템플릿</label>
+          <select id="tripTemplateInput" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+            <option value="fukuoka_full">후쿠오카 구글지도 41곳 맛집 DB 포함 시작</option>
+            <option value="fukuoka_blank">후쿠오카 빈 일정으로 시작 (하카타역 중심)</option>
+            <option value="tokyo_blank">도쿄 빈 일정으로 시작 (도쿄역/긴자 중심)</option>
+            <option value="osaka_blank">오사카 빈 일정으로 시작 (난바 중심)</option>
+            <option value="sapporo_blank">삿포로 빈 일정으로 시작 (오도리 중심)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">설명</label>
+          <textarea id="tripDescInput" rows="2" placeholder="여행 테마나 핵심 메모..." class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">태그 (쉼표로 구분)</label>
+          <input type="text" id="tripTagsInput" placeholder="예: 일본, 후쿠오카, 미식·음주" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="tripModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">저장하고 생성</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: In-Page Delete Confirmation (iframe-safe, zero confirm()) -->
+  <div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-stone-200 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-900" id="deleteConfirmTitle">여행 삭제 확인</h3>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed" id="deleteConfirmDesc">선택한 여행과 내부 일정이 삭제됩니다.</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" data-close-modal="deleteConfirmModal" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">취소</button>
+        <button type="button" id="confirmDeleteTripBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">삭제하기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: Add / Edit Schedule Item -->
   <div id="scheduleModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-stone-200 max-h-[90vh] overflow-y-auto">
@@ -422,10 +596,10 @@
           <label class="block text-xs font-semibold text-slate-700 mb-1">일정 제목</label>
           <input type="text" id="schedTitle" required placeholder="예: 스시사카바 사시스 점심" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-3 gap-2.5">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">유형</label>
-            <select id="schedCategory" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+            <select id="schedCategory" class="w-full text-xs border border-stone-200 rounded-xl px-2.5 py-2 bg-stone-50">
               <option value="식사">식사</option>
               <option value="쇼핑">쇼핑</option>
               <option value="숙소">숙소</option>
@@ -434,8 +608,19 @@
             </select>
           </div>
           <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">이동수단</label>
+            <select id="schedTransport" class="w-full text-xs border border-stone-200 rounded-xl px-2.5 py-2 bg-stone-50">
+              <option value="auto">자동 최적</option>
+              <option value="walk">도보</option>
+              <option value="subway">지하철</option>
+              <option value="bus">버스</option>
+              <option value="taxi">택시</option>
+              <option value="car">렌터카</option>
+            </select>
+          </div>
+          <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">예약 상태</label>
-            <select id="schedBookingStatus" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+            <select id="schedBookingStatus" class="w-full text-xs border border-stone-200 rounded-xl px-2.5 py-2 bg-stone-50">
               <option value="예약필요">예약필요</option>
               <option value="예약완료">예약완료</option>
               <option value="현장대기">현장대기</option>
@@ -573,7 +758,7 @@
         <h3 class="text-base font-bold text-slate-900">기준 숙소 변경</h3>
         <button type="button" data-close-modal="hotelModal" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-      <p class="text-xs text-slate-500 mb-3">숙소를 변경하면 모든 식당의 도보 이동시간과 지도 반경이 즉시 다시 계산됩니다.</p>
+      <p class="text-xs text-slate-500 mb-3">숙소를 변경하면 모든 식당의 이동수단별 소요시간·예상 요금과 지도 반경이 즉시 다시 계산됩니다.</p>
       <div class="space-y-2 mb-4">
         <button type="button" data-hotel-preset="nikko" class="hotel-preset-btn w-full text-left p-3 rounded-xl border border-stone-200 hover:border-slate-900 transition">
           <div class="text-xs font-bold text-slate-900">호텔 닛코 후쿠오카 (하카타구치 지하연결)</div>
@@ -631,12 +816,13 @@
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg transition"></div>
 
   <script>
-    const STORAGE_KEY = 'fukuoka_dudley_trip_v2';
+    const STORAGE_KEY = 'yujin_trip_archive_integrated_v1';
 
     const DEFAULT_STATE = {
       activeTab: 'timetable',
       activeDayId: 'day1',
       partyFilter: 'all',
+      transportMode: 'auto',
       jpyRate: 920,
       compareIds: ['r_kisuimaru_hakata', 'r_sashisu', 'r_uokura', 'r_samurai'],
       hotel: {
@@ -1796,29 +1982,418 @@
       ]
     };
 
-    let state = loadState();
+    const CITY_PRESETS = {
+      fukuoka_blank: { name: '호텔 닛코 후쿠오카', address: '福岡県福岡市博多区博多駅前 2-18-25', lat: 33.5919, lng: 130.4169 },
+      tokyo_blank: { name: '도쿄역 / 긴자 기준 숙소', address: 'Tokyo Station, Chiyoda-ku, Tokyo', lat: 35.6812, lng: 139.7671 },
+      osaka_blank: { name: '오사카 난바 기준 숙소', address: 'Namba, Chuo-ku, Osaka', lat: 34.6659, lng: 135.5013 },
+      sapporo_blank: { name: '삿포로 오도리 기준 숙소', address: 'Odori, Chuo-ku, Sapporo', lat: 43.0598, lng: 141.3514 }
+    };
+
+    function createTripDataFromTemplate(templateKey) {
+      if (templateKey === 'fukuoka_full') {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+      const preset = CITY_PRESETS[templateKey] || CITY_PRESETS.fukuoka_blank;
+      return {
+        activeTab: 'timetable',
+        activeDayId: 'day1',
+        partyFilter: 'all',
+        transportMode: 'auto',
+        jpyRate: 920,
+        compareIds: [],
+        hotel: { id: 'hotel_custom', ...preset },
+        restaurants: [],
+        days: [
+          { id: 'day1', label: 'Day 1', subtitle: '1일차 일정 (직접 추가해 보세요)', items: [] },
+          { id: 'day2', label: 'Day 2', subtitle: '2일차 일정', items: [] }
+        ],
+        checklist: [
+          { id: 'c_init1', category: '이동·통신', text: '항공권 · 숙소 바우처 확인', done: false },
+          { id: 'c_init2', category: '이동·통신', text: 'eSIM / 로밍 및 교통카드 준비', done: false },
+          { id: 'c_init3', category: '예약', text: '주요 맛집 사전 예약 확인', done: false }
+        ]
+      };
+    }
+
+    // ==================== FIREBASE REAL-TIME SYNC & SECRET SHARE LINKS ====================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyD-9reFvf3X4XO-8SV_2TATMFGhICdCFtA",
+      authDomain: "yujintripmanager.firebaseapp.com",
+      projectId: "yujintripmanager",
+      storageBucket: "yujintripmanager.firebasestorage.app",
+      messagingSenderId: "154297871576",
+      appId: "1:154297871576:web:b13cc1f987a7593e007bad",
+      measurementId: "G-RVR860SRB9"
+    };
+    const PUBLIC_BASE_URL = "https://psmania2002.github.io/fukuoka-trip/";
+    const CLIENT_SESSION_ID = "cli_" + Math.random().toString(36).slice(2, 10);
+
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let cloudUser = null;
+    let cloudConnected = false;
+    let isGuestShareMode = false;
+    let guestShareKey = null;
+    let cloudUnsubscribe = null;
+    let isApplyingRemote = false;
+    let cloudSaveTimer = null;
+    let pendingCloudTrips = new Set();
+
+    function generateShareKey(prefix = 'trp') {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+      let out = prefix + '_';
+      try {
+        const arr = new Uint8Array(20);
+        crypto.getRandomValues(arr);
+        for (let i = 0; i < arr.length; i++) out += chars[arr[i] % chars.length];
+      } catch (e) {
+        for (let i = 0; i < 20; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return out;
+    }
+
+    function getCleanBaseUrl() {
+      try {
+        const host = location.hostname || '';
+        if (host && !host.includes('googleusercontent.com') && !host.includes('localhost') && location.protocol.startsWith('http')) {
+          return location.origin + location.pathname;
+        }
+      } catch (e) {}
+      return PUBLIC_BASE_URL;
+    }
+
+    function getTripShareUrl(trip) {
+      return `${getCleanBaseUrl()}#share=${encodeURIComponent(trip.id)}`;
+    }
+
+    function initFirebaseSafe() {
+      try {
+        if (!window.firebase) return false;
+        if (!firebase.apps || firebase.apps.length === 0) {
+          fbApp = firebase.initializeApp(FIREBASE_CONFIG);
+        } else {
+          fbApp = firebase.app();
+        }
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function updateCloudUiStatus() {
+      const badge = document.getElementById('cloudSyncBadge');
+      const authBtn = document.getElementById('adminAuthBtn');
+      const notice = document.getElementById('cloudNoticeBanner');
+      const noticeText = document.getElementById('cloudNoticeText');
+      const livePill = document.getElementById('tripLiveSyncPill');
+
+      if (isGuestShareMode) {
+        if (livePill) livePill.classList.remove('hidden');
+        return;
+      }
+
+      if (cloudConnected && cloudUser) {
+        if (badge) {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> 클라우드 동기화 중 (${cloudUser.email || '관리자'})`;
+        }
+        if (authBtn) {
+          authBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 border border-stone-200 transition';
+          authBtn.innerHTML = `<i data-lucide="log-out" class="w-3.5 h-3.5"></i> 로그아웃`;
+        }
+        if (notice) notice.classList.add('hidden');
+        if (livePill) livePill.classList.remove('hidden');
+      } else {
+        if (badge) {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> 로컬 모드`;
+        }
+        if (authBtn) {
+          authBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition';
+          authBtn.innerHTML = `<i data-lucide="log-in" class="w-3.5 h-3.5"></i> 관리자 로그인`;
+        }
+        if (notice) notice.classList.remove('hidden');
+        if (noticeText && cloudUser && !cloudConnected) {
+          noticeText.innerHTML = `로그인된 계정(<b>${cloudUser.email}</b>)은 Firestore 관리자 권한이 없습니다. Firebase 보안 규칙에 관리자 이메일을 등록했는지 확인해 주세요.`;
+        }
+        if (livePill) livePill.classList.add('hidden');
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function serializeTripForCloud(t) {
+      return {
+        id: t.id,
+        name: t.name || '새 여행',
+        status: t.status || '예정',
+        dateRange: t.dateRange || '',
+        subtitle: t.subtitle || '',
+        description: t.description || '',
+        tags: Array.isArray(t.tags) ? t.tags : [],
+        shareEnabled: t.shareEnabled !== false,
+        createdAt: t.createdAt || Date.now(),
+        updatedAt: Date.now(),
+        lastWriteSession: CLIENT_SESSION_ID,
+        data: JSON.parse(JSON.stringify(t.data))
+      };
+    }
+
+    function scheduleCloudPush(tripId) {
+      if (!fbDb || isApplyingRemote) return;
+      if (!isGuestShareMode && !cloudConnected) return;
+      if (!tripId) return;
+      pendingCloudTrips.add(tripId);
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(() => {
+        const ids = Array.from(pendingCloudTrips);
+        pendingCloudTrips.clear();
+        ids.forEach(id => {
+          const t = archive.trips.find(x => x.id === id);
+          if (!t) return;
+          const payload = serializeTripForCloud(t);
+          if (isGuestShareMode) {
+            fbDb.collection('trips').doc(id).update({
+              data: payload.data,
+              updatedAt: payload.updatedAt,
+              lastWriteSession: CLIENT_SESSION_ID
+            }).catch(() => {
+              showToast('공유가 중단되었거나 저장 권한이 없습니다.');
+            });
+          } else {
+            fbDb.collection('trips').doc(id).set(payload).catch(() => {
+              showToast('클라우드 저장 중 오류가 발생했습니다.');
+            });
+          }
+        });
+      }, 350);
+    }
+
+    function deleteTripFromCloud(tripId) {
+      if (!fbDb || !cloudConnected || isGuestShareMode) return;
+      fbDb.collection('trips').doc(tripId).delete().catch(() => {
+        showToast('클라우드 삭제 중 오류가 발생했습니다.');
+      });
+    }
+
+    function startAdminCloudSync() {
+      if (!fbDb) return;
+      if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
+      cloudUnsubscribe = fbDb.collection('trips').onSnapshot(snap => {
+        cloudConnected = true;
+        if (snap.empty) {
+          const seedTrips = archive.trips.map(t => {
+            if (typeof t.shareEnabled === 'undefined') t.shareEnabled = true;
+            return t;
+          });
+          seedTrips.forEach(t => {
+            fbDb.collection('trips').doc(t.id).set(serializeTripForCloud(t)).catch(() => {});
+          });
+          updateCloudUiStatus();
+          return;
+        }
+        if (snap.metadata && snap.metadata.hasPendingWrites) {
+          updateCloudUiStatus();
+          return;
+        }
+        const remoteTrips = [];
+        snap.forEach(doc => {
+          const d = doc.data();
+          if (d && d.data) {
+            remoteTrips.push({
+              id: doc.id,
+              name: d.name || '여행',
+              status: d.status || '예정',
+              dateRange: d.dateRange || '',
+              subtitle: d.subtitle || '',
+              description: d.description || '',
+              tags: Array.isArray(d.tags) ? d.tags : [],
+              shareEnabled: d.shareEnabled !== false,
+              createdAt: d.createdAt || 0,
+              data: d.data
+            });
+          }
+        });
+        remoteTrips.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (remoteTrips.length > 0) {
+          isApplyingRemote = true;
+          archive.trips = remoteTrips;
+          if (!archive.trips.some(t => t.id === archive.activeTripId)) {
+            archive.activeTripId = archive.trips[0].id;
+          }
+          state = getActiveTrip().data;
+          renderAll(true);
+          isApplyingRemote = false;
+        }
+        updateCloudUiStatus();
+      }, err => {
+        cloudConnected = false;
+        updateCloudUiStatus();
+        if (err && err.code === 'permission-denied') {
+          showToast('관리자 권한이 없는 계정입니다. Firestore 보안 규칙을 확인해 주세요.');
+        }
+      });
+    }
+
+    function startGuestShareSync(shareKey) {
+      isGuestShareMode = true;
+      guestShareKey = shareKey;
+      document.getElementById('hubView').classList.add('hidden');
+      document.getElementById('tripManagerShell').classList.add('hidden');
+      document.getElementById('guestStatusView').classList.remove('hidden');
+      document.getElementById('guestStatusTitle').textContent = '공유된 여행을 불러오는 중...';
+      document.getElementById('guestStatusDesc').textContent = '로그인 없이 실시간 공동편집 여행 매니저로 연결하고 있습니다.';
+      if (window.lucide) lucide.createIcons();
+
+      if (!initFirebaseSafe() || !fbDb) {
+        const localMatch = archive.trips.find(t => t.id === shareKey);
+        if (localMatch && localMatch.shareEnabled !== false) {
+          openGuestTripObject(localMatch);
+        } else {
+          showGuestBlocked('클라우드 연결을 초기화할 수 없습니다. 네트워크 상태를 확인해 주세요.');
+        }
+        return;
+      }
+
+      if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
+      cloudUnsubscribe = fbDb.collection('trips').doc(shareKey).onSnapshot(doc => {
+        if (!doc.exists) {
+          showGuestBlocked('존재하지 않거나 삭제된 여행 링크입니다. 여행 주최자에게 새 링크를 요청해 주세요.');
+          return;
+        }
+        const d = doc.data();
+        if (d.shareEnabled === false) {
+          showGuestBlocked('주최자가 이 여행의 공유를 잠시 중단했습니다.');
+          return;
+        }
+        if (doc.metadata && doc.metadata.hasPendingWrites) return;
+        const tripObj = {
+          id: doc.id,
+          name: d.name || '공유된 여행',
+          status: d.status || '예정',
+          dateRange: d.dateRange || '',
+          subtitle: d.subtitle || '',
+          description: d.description || '',
+          tags: Array.isArray(d.tags) ? d.tags : [],
+          shareEnabled: true,
+          createdAt: d.createdAt || 0,
+          data: d.data
+        };
+        openGuestTripObject(tripObj);
+      }, () => {
+        showGuestBlocked('이 여행은 공유가 중단되었거나 접근 권한이 없습니다. 주최자에게 새 공유 링크를 요청해 주세요.');
+      });
+    }
+
+    function openGuestTripObject(tripObj) {
+      isApplyingRemote = true;
+      archive = { screen: 'trip', activeTripId: tripObj.id, trips: [tripObj] };
+      state = tripObj.data;
+      document.getElementById('guestStatusView').classList.add('hidden');
+      document.getElementById('hubView').classList.add('hidden');
+      document.getElementById('tripManagerShell').classList.remove('hidden');
+      document.getElementById('backToHubBtn').classList.add('hidden');
+      document.getElementById('tripSwitcherSelect').classList.add('hidden');
+      const guestTitle = document.getElementById('guestTripTitle');
+      guestTitle.textContent = tripObj.name;
+      guestTitle.classList.remove('hidden');
+      document.getElementById('tripLiveSyncPill').classList.remove('hidden');
+      document.getElementById('openDataModalBtn').classList.add('hidden');
+      renderAll(true);
+      isApplyingRemote = false;
+    }
+
+    function showGuestBlocked(msg) {
+      document.getElementById('hubView').classList.add('hidden');
+      document.getElementById('tripManagerShell').classList.add('hidden');
+      document.getElementById('guestStatusView').classList.remove('hidden');
+      document.getElementById('guestStatusTitle').textContent = '여행에 접근할 수 없습니다';
+      document.getElementById('guestStatusDesc').textContent = msg;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function createDefaultArchive() {
+      const trip1Data = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      const trip2Data = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      trip2Data.days = [
+        { id: 'day1', label: 'Day 1', subtitle: '하카타 도착 · 2차 여행 시작', items: [] },
+        { id: 'day2', label: 'Day 2', subtitle: '텐진 · 나카스 미식 투어', items: [] }
+      ];
+      return {
+        screen: 'hub',
+        activeTripId: 'trp_fukuoka2027_k8m2x9q4',
+        trips: [
+          {
+            id: 'trp_fukuoka2027_k8m2x9q4',
+            shareEnabled: true,
+            createdAt: 1734500000000,
+            name: '후쿠오카 2027',
+            status: '예정',
+            dateRange: '2027.03.27 - 2027.03.29 (2박 3일)',
+            subtitle: '2인 · 하카타·텐진',
+            description: '하카타역 중심 스시·야키니쿠·야키토리·사케 투어 및 구글지도 저장 맛집 41곳 연동 매니저',
+            tags: ['일본', '후쿠오카', '미식·음주', '구글지도41곳'],
+            data: trip1Data
+          },
+          {
+            id: 'trp_fukuoka2nd_p5n7v3w9',
+            shareEnabled: true,
+            createdAt: 1734400000000,
+            name: '후쿠오카 두번째',
+            status: '예정',
+            dateRange: '2027.02.27 - 2027.03.03',
+            subtitle: '2인 · 하카타·텐진',
+            description: '구글지도 41곳 맛집 DB를 공유하면서 별도 일정으로 자유롭게 꾸미는 두 번째 후쿠오카 여행',
+            tags: ['일본', '후쿠오카', '재방문'],
+            data: trip2Data
+          }
+        ]
+      };
+    }
+
+    let archive = loadArchive();
+    let state = getActiveTrip().data;
+    let hubFilter = 'all';
+    let pendingDeleteTripId = null;
     let restCategoryFilter = 'all';
     let savedListFilter = 'all';
     let leafletMap = null;
     let mapLayerGroup = null;
 
-    function loadState() {
+    function loadArchive() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.hotel && Array.isArray(parsed.restaurants) && Array.isArray(parsed.days)) {
+          if (parsed && Array.isArray(parsed.trips) && parsed.trips.length > 0) {
             return parsed;
           }
         }
       } catch (e) {}
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      return createDefaultArchive();
     }
 
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+    function getActiveTrip() {
+      let t = archive.trips.find(x => x.id === archive.activeTripId);
+      if (!t) {
+        t = archive.trips[0];
+        archive.activeTripId = t ? t.id : null;
+      }
+      return t;
+    }
+
+    function saveState(skipCloud = false) {
+      if (!isGuestShareMode) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
+        } catch (e) {}
+      }
+      if (!skipCloud && !isApplyingRemote) {
+        const active = getActiveTrip();
+        if (active) scheduleCloudPush(active.id);
+      }
     }
 
     function showToast(msg) {
@@ -1839,15 +2414,64 @@
       return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
-    function getTravelInfo(fromCoords, toCoords) {
-      const dist = getDistanceMeters(fromCoords.lat, fromCoords.lng, toCoords.lat, toCoords.lng);
-      if (dist <= 90) return { mode: 'walk', minutes: 1, dist, label: '도보 1분 (바로 인근)' };
-      if (dist <= 1150) {
-        const min = Math.max(1, Math.ceil(dist / 75));
-        return { mode: 'walk', minutes: min, dist, label: `도보 ${min}분 (${dist}m)` };
+    const TRANSPORT_META = {
+      auto: { name: '자동 최적', icon: 'navigation', badge: 'bg-slate-100 text-slate-800 border-slate-200', color: '#0f172a', radiusM: 1200 },
+      walk: { name: '도보', icon: 'footprints', badge: 'bg-emerald-50 text-emerald-800 border-emerald-200', color: '#059669', radiusM: 800 },
+      subway: { name: '지하철', icon: 'train-front', badge: 'bg-indigo-50 text-indigo-800 border-indigo-200', color: '#4f46e5', radiusM: 3500 },
+      bus: { name: '버스', icon: 'bus', badge: 'bg-sky-50 text-sky-800 border-sky-200', color: '#0284c7', radiusM: 2200 },
+      taxi: { name: '택시', icon: 'car-taxi-front', badge: 'bg-amber-50 text-amber-900 border-amber-200', color: '#d97706', radiusM: 3500 },
+      car: { name: '렌터카', icon: 'car', badge: 'bg-rose-50 text-rose-800 border-rose-200', color: '#e11d48', radiusM: 4000 }
+    };
+
+    function calcModeMetrics(dist, mode, partyCount = 2) {
+      const km = dist / 1000;
+      if (mode === 'walk') {
+        const minutes = dist <= 90 ? 1 : Math.max(1, Math.ceil(dist / 75));
+        return { mode: 'walk', minutes, fareJpy: 0, perPersonJpy: 0, dist, icon: 'footprints', badge: TRANSPORT_META.walk.badge, label: `도보 ${minutes}분 (${dist < 1000 ? dist + 'm' : km.toFixed(1) + 'km'})` };
       }
-      const transitMin = Math.max(8, Math.round(dist / 260) + 6);
-      return { mode: 'transit', minutes: transitMin, dist, label: `지하철/택시 약 ${transitMin}분 (${(dist / 1000).toFixed(1)}km)` };
+      if (mode === 'subway') {
+        const minutes = dist <= 300 ? 4 : Math.max(6, Math.round(dist / 420) + 5);
+        const fareJpy = dist <= 100 ? 0 : (km <= 3 ? 210 : 260);
+        return { mode: 'subway', minutes, fareJpy: fareJpy * partyCount, perPersonJpy: fareJpy, dist, icon: 'train-front', badge: TRANSPORT_META.subway.badge, label: `지하철 약 ${minutes}분 · ¥${fareJpy}/인` };
+      }
+      if (mode === 'bus') {
+        const minutes = dist <= 300 ? 5 : Math.max(7, Math.round(dist / 250) + 5);
+        const fareJpy = dist <= 100 ? 0 : (km <= 2.5 ? 150 : 210);
+        return { mode: 'bus', minutes, fareJpy: fareJpy * partyCount, perPersonJpy: fareJpy, dist, icon: 'bus', badge: TRANSPORT_META.bus.badge, label: `버스 약 ${minutes}분 · ¥${fareJpy}/인` };
+      }
+      if (mode === 'taxi') {
+        const minutes = dist <= 300 ? 3 : Math.max(4, Math.round(dist / 360) + 2);
+        const extraUnits = Math.max(0, Math.ceil((dist - 1000) / 280));
+        const fareJpy = dist <= 100 ? 0 : 600 + extraUnits * 90;
+        const perPerson = Math.round(fareJpy / Math.max(1, partyCount));
+        return { mode: 'taxi', minutes, fareJpy, perPersonJpy: perPerson, dist, icon: 'car-taxi-front', badge: TRANSPORT_META.taxi.badge, label: `택시 약 ${minutes}분 · 약 ¥${fareJpy.toLocaleString()}` };
+      }
+      // car / rental
+      const minutes = dist <= 300 ? 4 : Math.max(5, Math.round(dist / 400) + 3);
+      const parkJpy = dist <= 100 ? 0 : 400;
+      return { mode: 'car', minutes, fareJpy: parkJpy, perPersonJpy: Math.round(parkJpy / Math.max(1, partyCount)), dist, icon: 'car', badge: TRANSPORT_META.car.badge, label: `렌터카 약 ${minutes}분 · 주차 약 ¥${parkJpy}` };
+    }
+
+    function getTravelInfo(fromCoords, toCoords, requestedMode = null, partyCount = null) {
+      const dist = getDistanceMeters(fromCoords.lat, fromCoords.lng, toCoords.lat, toCoords.lng);
+      const pCount = partyCount || (state.partyFilter === 'all' ? 2 : parseInt(state.partyFilter, 10));
+      let mode = requestedMode || state.transportMode || 'auto';
+      if (mode === 'auto') {
+        if (dist <= 850) mode = 'walk';
+        else if (pCount >= 4 && dist <= 3000) mode = 'taxi';
+        else if (dist <= 1800) mode = 'bus';
+        else mode = 'subway';
+      }
+      return calcModeMetrics(dist, mode, pCount);
+    }
+
+    function getAllModesSummary(fromCoords, toCoords, partyCount = 2) {
+      const dist = getDistanceMeters(fromCoords.lat, fromCoords.lng, toCoords.lat, toCoords.lng);
+      const w = calcModeMetrics(dist, 'walk', partyCount);
+      const s = calcModeMetrics(dist, 'subway', partyCount);
+      const b = calcModeMetrics(dist, 'bus', partyCount);
+      const t = calcModeMetrics(dist, 'taxi', partyCount);
+      return `도보 ${w.minutes}분 · 지하철 ${s.minutes}분 · 버스 ${b.minutes}분 · 택시 ${t.minutes}분(¥${t.fareJpy.toLocaleString()})`;
     }
 
     function getPlaceCoords(placeId) {
@@ -1878,24 +2502,148 @@
       return '#475569';
     }
 
+    function renderHub() {
+      const total = archive.trips.length;
+      const upcoming = archive.trips.filter(t => t.status === '예정').length;
+      const done = archive.trips.filter(t => t.status === '다녀온 여행').length;
+
+      document.getElementById('hubKpiStrip').innerHTML = `
+        <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs">
+          <div class="text-xs font-semibold text-slate-500">전체 여행</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">${total} <span class="text-xs font-medium text-slate-400">건</span></div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs">
+          <div class="text-xs font-semibold text-slate-500">예정된 여행</div>
+          <div class="text-2xl font-bold text-rose-600 mt-1">${upcoming} <span class="text-xs font-medium text-slate-400">건</span></div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs">
+          <div class="text-xs font-semibold text-slate-500">다녀온 여행</div>
+          <div class="text-2xl font-bold text-emerald-700 mt-1">${done} <span class="text-xs font-medium text-slate-400">건</span></div>
+        </div>
+      `;
+
+      document.querySelectorAll('.hub-filter-btn').forEach(btn => {
+        const active = btn.dataset.hubFilter === hubFilter;
+        btn.className = `hub-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+          active ? 'bg-slate-900 text-white' : 'bg-stone-100 hover:bg-stone-200 text-slate-600'
+        }`;
+      });
+
+      const q = (document.getElementById('hubSearchInput').value || '').trim().toLowerCase();
+      const filtered = archive.trips.filter(t => {
+        if (hubFilter !== 'all' && t.status !== hubFilter) return false;
+        if (q) {
+          const hay = `${t.name} ${t.subtitle || ''} ${t.description || ''} ${(t.tags || []).join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const grid = document.getElementById('hubTripsGrid');
+      const cardsHtml = filtered.map(t => {
+        const restCount = (t.data && t.data.restaurants) ? t.data.restaurants.length : 0;
+        const dayCount = (t.data && t.data.days) ? t.data.days.length : 0;
+        const badgeCls = t.status === '예정' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        return `
+          <article class="bg-white rounded-2xl border border-stone-200 shadow-xs p-5 flex flex-col justify-between gap-4 hover:border-slate-300 transition">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">${t.status}</span>
+                  ${t.subtitle ? `<span class="text-xs font-medium text-slate-500">${t.subtitle}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-edit-trip="${t.id}" title="여행 정보 수정" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-400 hover:text-slate-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-ask-del-trip="${t.id}" title="여행 삭제" class="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+              <h2 class="text-base font-bold text-slate-900 mt-2.5">${t.name}</h2>
+              ${t.dateRange ? `<div class="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold text-slate-700"><i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i> ${t.dateRange}</div>` : ''}
+              ${t.description ? `<p class="text-xs text-slate-600 mt-2.5 leading-relaxed">${t.description}</p>` : ''}
+              <div class="flex items-center gap-1.5 flex-wrap mt-3">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800">${dayCount}일 일정</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-800">맛집 ${restCount}곳</span>
+                ${(t.tags || []).map(tag => `<span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-stone-100 text-slate-600">#${tag}</span>`).join('')}
+              </div>
+            </div>
+            <div class="pt-3 border-t border-stone-100 space-y-2">
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <button type="button" data-toggle-share="${t.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold border transition ${t.shareEnabled !== false ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-stone-100 text-slate-500 border-stone-200 hover:bg-stone-200'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${t.shareEnabled !== false ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+                  ${t.shareEnabled !== false ? '동행자 링크 공유 중' : '비공개 (링크 차단됨)'}
+                </button>
+                <button type="button" data-regen-share="${t.id}" title="새 비밀 링크 발급 (기존 링크 무효화)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition">
+                  <i data-lucide="refresh-cw" class="w-3 h-3"></i> 링크 재발급
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" data-open-trip="${t.id}" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">
+                  여행 매니저 열기 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-copy-trip-link="${t.id}" class="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl text-xs font-semibold ${t.shareEnabled !== false ? 'bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200' : 'bg-stone-100 text-slate-400 cursor-not-allowed'} transition">
+                  <i data-lucide="link" class="w-3.5 h-3.5"></i> 공유 링크
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      const addCardHtml = `
+        <button type="button" id="hubGridAddCardBtn" class="min-h-[220px] rounded-2xl border-2 border-dashed border-stone-300 hover:border-slate-500 bg-stone-50/60 hover:bg-white p-6 flex flex-col items-center justify-center gap-2 text-slate-500 hover:text-slate-900 transition">
+          <div class="w-10 h-10 rounded-full bg-white border border-stone-200 flex items-center justify-center shadow-2xs">
+            <i data-lucide="plus" class="w-5 h-5"></i>
+          </div>
+          <div class="text-sm font-bold">새 여행 추가</div>
+          <div class="text-xs text-slate-400">별도 URL 없이 새 여행 매니저 즉시 생성</div>
+        </button>
+      `;
+      grid.innerHTML = cardsHtml + addCardHtml;
+    }
+
     // Core Render Function
-    function renderAll() {
-      saveState();
-      renderHeaderAndControls();
-      renderKPIStrip();
-      renderTimetable();
-      renderRestaurants();
-      renderSavedRecommendations();
-      renderChecklistAndBookings();
-      if (state.activeTab === 'map') {
-        renderMapView();
+    function renderAll(skipCloud = false) {
+      const activeTrip = getActiveTrip();
+      if (activeTrip) state = activeTrip.data;
+      saveState(skipCloud);
+
+      const hubEl = document.getElementById('hubView');
+      const shellEl = document.getElementById('tripManagerShell');
+
+      if (archive.screen === 'hub' || !activeTrip) {
+        hubEl.classList.remove('hidden');
+        shellEl.classList.add('hidden');
+        renderHub();
+      } else {
+        hubEl.classList.add('hidden');
+        shellEl.classList.remove('hidden');
+
+        // Populate trip switcher dropdown
+        const sw = document.getElementById('tripSwitcherSelect');
+        if (sw) {
+          sw.innerHTML = archive.trips.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+          sw.value = activeTrip.id;
+        }
+
+        renderHeaderAndControls();
+        renderKPIStrip();
+        renderTimetable();
+        renderRestaurants();
+        renderSavedRecommendations();
+        renderChecklistAndBookings();
+        if (state.activeTab === 'map') {
+          renderMapView();
+        }
       }
       if (window.lucide) lucide.createIcons();
     }
 
     function renderHeaderAndControls() {
+      const tMeta = TRANSPORT_META[state.transportMode || 'auto'];
       document.getElementById('headerHotelSummary').textContent =
-        `기준 숙소: ${state.hotel.name} · 하카타역 도보 우선 · 환율 100엔=${state.jpyRate}원`;
+        `기준 숙소: ${state.hotel.name} · 기본 이동: ${tMeta.name} · 환율 100엔=${state.jpyRate}원`;
+      const gSel = document.getElementById('globalTransportSelect');
+      if (gSel) gSel.value = state.transportMode || 'auto';
 
       document.querySelectorAll('.party-btn').forEach(btn => {
         const active = btn.dataset.party === state.partyFilter;
@@ -1925,7 +2673,8 @@
     }
 
     function renderKPIStrip() {
-      const hakataCount = state.restaurants.filter(r => getTravelInfo(state.hotel, r).mode === 'walk').length;
+      const fastReachCount = state.restaurants.filter(r => getTravelInfo(state.hotel, r).minutes <= 15).length;
+      const modeName = (TRANSPORT_META[state.transportMode || 'auto'] || TRANSPORT_META.auto).name;
       const bookedCount = state.restaurants.filter(r => r.bookingStatus === '예약완료').length;
       const needBookCount = state.restaurants.filter(r => r.bookingStatus === '예약필요').length;
       const doneCheck = state.checklist.filter(c => c.done).length;
@@ -1934,9 +2683,9 @@
 
       document.getElementById('kpiStrip').innerHTML = `
         <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-xs">
-          <div class="text-[11px] font-semibold text-slate-500">숙소 도보권 맛집</div>
-          <div class="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">${hakataCount} <span class="text-xs font-medium text-slate-400">/ ${state.restaurants.length}곳</span></div>
-          <div class="text-[11px] text-emerald-700 mt-0.5">도보 1~15분 이내 우선 배치</div>
+          <div class="text-[11px] font-semibold text-slate-500">${modeName} 15분 내 맛집</div>
+          <div class="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">${fastReachCount} <span class="text-xs font-medium text-slate-400">/ ${state.restaurants.length}곳</span></div>
+          <div class="text-[11px] text-sky-700 mt-0.5">도보·지하철·버스·택시·렌터카 전환</div>
         </div>
         <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-xs">
           <div class="text-[11px] font-semibold text-slate-500">식당 예약 현황</div>
@@ -1979,7 +2728,8 @@
         .filter(item => state.partyFilter === 'all' || item.partySize === state.partyFilter)
         .sort((a, b) => a.time.localeCompare(b.time));
 
-      let totalWalkMin = 0;
+      let totalMoveMin = 0;
+      let totalFareJpy = 0;
       let prevCoords = { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
       const timelineEl = document.getElementById('timelineList');
 
@@ -1993,20 +2743,29 @@
       } else {
         timelineEl.innerHTML = filteredItems.map((item, idx) => {
           const curCoords = getPlaceCoords(item.placeId);
-          const travel = getTravelInfo(prevCoords, curCoords);
-          if (travel.mode === 'walk' && idx > 0) totalWalkMin += travel.minutes;
-          else if (idx === 0 && item.placeId !== 'hotel' && travel.mode === 'walk') totalWalkMin += travel.minutes;
+          const itemParty = parseInt(item.partySize, 10) || 2;
+          const reqMode = item.transportMode && item.transportMode !== 'auto' ? item.transportMode : state.transportMode;
+          const travel = getTravelInfo(prevCoords, curCoords, reqMode, itemParty);
+          const showConnector = idx > 0 || item.placeId !== 'hotel';
+          if (showConnector) {
+            totalMoveMin += travel.minutes;
+            totalFareJpy += travel.fareJpy;
+          }
 
           const linkedRest = state.restaurants.find(r => r.id === item.placeId);
           const status = linkedRest ? linkedRest.bookingStatus : item.bookingStatus;
-          const showConnector = idx > 0 || item.placeId !== 'hotel';
           const connectorHtml = showConnector ? `
-            <div class="flex items-center gap-2 pl-5 py-1 text-[11px] ${travel.mode === 'walk' ? 'text-emerald-700' : 'text-indigo-700'}">
-              <div class="w-0.5 h-4 ${travel.mode === 'walk' ? 'bg-emerald-300' : 'bg-indigo-300'}"></div>
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${travel.mode === 'walk' ? 'bg-emerald-50 border border-emerald-200' : 'bg-indigo-50 border border-indigo-200'} font-semibold">
-                <i data-lucide="${travel.mode === 'walk' ? 'footprints' : 'train-front'}" class="w-3 h-3"></i>
-                ${prevCoords.name} → ${travel.label}
-              </span>
+            <div class="flex items-center justify-between gap-2 pl-5 py-1 text-[11px] flex-wrap">
+              <div class="flex items-center gap-2">
+                <div class="w-0.5 h-4 bg-stone-300"></div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border ${travel.badge} font-semibold">
+                  <i data-lucide="${travel.icon}" class="w-3 h-3"></i>
+                  ${prevCoords.name} → ${travel.label}
+                </span>
+              </div>
+              <button type="button" data-cycle-sched-transport="${item.id}" title="클릭해 이동수단 변경" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 border border-stone-200 transition">
+                수단 전환: ${TRANSPORT_META[item.transportMode || 'auto'].name} ↻
+              </button>
             </div>
           ` : '';
 
@@ -2045,7 +2804,7 @@
         }).join('');
       }
 
-      document.getElementById('dayWalkSummary').textContent = `도보 합계 약 ${totalWalkMin}분`;
+      document.getElementById('dayWalkSummary').textContent = `총 이동 약 ${totalMoveMin}분 · 교통비 약 ¥${totalFareJpy.toLocaleString()}`;
 
       // Dynamic Route-Aware Recommendations based on last stop in active day
       const anchorStop = filteredItems.length > 0 ? getPlaceCoords(filteredItems[filteredItems.length - 1].placeId) : { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
@@ -2053,7 +2812,7 @@
       const recCat = document.getElementById('recCategorySelect').value;
 
       document.getElementById('dynamicRecContext').textContent =
-        `기준 위치: '${anchorStop.name}' · 다음 예상 시간 ${String(nextTimeHour).padStart(2, '0')}:00 · ${state.partyFilter === 'all' ? '전체 인원' : state.partyFilter + '인 적합'}`;
+        `기준 위치: '${anchorStop.name}' · 이동: ${(TRANSPORT_META[state.transportMode || 'auto']).name} · 다음 ${String(nextTimeHour).padStart(2, '0')}:00`;
 
       const scheduledIds = new Set(activeDay.items.map(i => i.placeId));
       const candidates = state.restaurants
@@ -2065,7 +2824,7 @@
           const isOpen = nextTimeHour >= (r.openStart || 0) && nextTimeHour <= (r.openEnd || 24);
           return { ...r, travel, isOpen };
         })
-        .sort((a, b) => (b.isOpen - a.isOpen) || (a.travel.dist - b.travel.dist))
+        .sort((a, b) => (b.isOpen - a.isOpen) || (a.travel.minutes - b.travel.minutes) || (a.travel.dist - b.travel.dist))
         .slice(0, 5);
 
       const recEl = document.getElementById('dynamicRecList');
@@ -2139,7 +2898,7 @@
         return true;
       });
 
-      if (sortVal === 'walk') list.sort((a, b) => a.walkInfo.dist - b.walkInfo.dist);
+      if (sortVal === 'walk') list.sort((a, b) => a.walkInfo.minutes - b.walkInfo.minutes || a.walkInfo.dist - b.walkInfo.dist);
       else if (sortVal === 'cost_asc') list.sort((a, b) => a.costJpy - b.costJpy);
       else if (sortVal === 'cost_desc') list.sort((a, b) => b.costJpy - a.costJpy);
       else if (sortVal === 'saved') list.sort((a, b) => (b.saved - a.saved) || (a.walkInfo.dist - b.walkInfo.dist));
@@ -2173,7 +2932,12 @@
             <tbody class="divide-y divide-stone-100">
               <tr>
                 <td class="py-2.5 px-3 font-semibold text-slate-500">숙소 기준 이동</td>
-                ${compItems.map(c => `<td class="py-2.5 px-3 font-semibold ${c.walkInfo.mode === 'walk' ? 'text-emerald-700' : 'text-indigo-700'}">${c.walkInfo.label}</td>`).join('')}
+                ${compItems.map(c => `
+                  <td class="py-2.5 px-3">
+                    <div class="font-bold text-slate-900">${c.walkInfo.label}</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">${getAllModesSummary(state.hotel, c, partyMultiplier)}</div>
+                  </td>
+                `).join('')}
               </tr>
               <tr>
                 <td class="py-2.5 px-3 font-semibold text-slate-500">장르 / 권역</td>
@@ -2340,14 +3104,17 @@
 
       mapLayerGroup.clearLayers();
 
-      // 800m walking radius (approx 10 min walk)
+      // Dynamic 10-min reach radius by active transport mode
+      const activeTMeta = TRANSPORT_META[state.transportMode || 'auto'] || TRANSPORT_META.auto;
+      const radLabel = document.getElementById('mapRadiusLabel');
+      if (radLabel) radLabel.textContent = `${activeTMeta.name} 10분 도달 반경 (${(activeTMeta.radiusM / 1000).toFixed(1)}km)`;
       if (document.getElementById('mapShowRadius').checked) {
         L.circle([state.hotel.lat, state.hotel.lng], {
-          radius: 800,
-          color: '#0f172a',
+          radius: activeTMeta.radiusM,
+          color: activeTMeta.color,
           weight: 1.5,
           dashArray: '5, 5',
-          fillColor: '#10b981',
+          fillColor: activeTMeta.color,
           fillOpacity: 0.08
         }).addTo(mapLayerGroup);
       }
@@ -2413,7 +3180,7 @@
         <button type="button" data-focus-lat="${r.lat}" data-focus-lng="${r.lng}" class="map-focus-btn w-full text-left p-2.5 rounded-xl border border-stone-200 hover:border-slate-900 bg-stone-50/50 hover:bg-white transition">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-slate-900 truncate">${r.saved ? '★ ' : ''}${r.name}</span>
-            <span class="text-[11px] font-bold shrink-0 ${r.walkInfo.mode === 'walk' ? 'text-emerald-700' : 'text-indigo-700'}">${r.walkInfo.mode === 'walk' ? '도보 ' + r.walkInfo.minutes + '분' : '이동 ' + r.walkInfo.minutes + '분'}</span>
+            <span class="text-[11px] font-bold shrink-0 text-slate-800">${TRANSPORT_META[r.walkInfo.mode].name} ${r.walkInfo.minutes}분</span>
           </div>
           <div class="text-[11px] text-slate-500 mt-0.5">${r.category} · ${r.bookingStatus} · ¥${r.costJpy.toLocaleString()}</div>
         </button>
@@ -2493,6 +3260,7 @@
           document.getElementById('schedPlaceId').value = item.placeId || '';
           document.getElementById('schedTitle').value = item.title;
           document.getElementById('schedCategory').value = item.category;
+          document.getElementById('schedTransport').value = item.transportMode || 'auto';
           document.getElementById('schedBookingStatus').value = item.bookingStatus;
           document.getElementById('schedMemo').value = item.memo || '';
         }
@@ -2502,6 +3270,7 @@
         document.getElementById('schedParty').value = state.partyFilter === 'all' ? '2' : state.partyFilter;
         document.getElementById('schedTitle').value = '';
         document.getElementById('schedCategory').value = '식사';
+        document.getElementById('schedTransport').value = state.transportMode || 'auto';
         document.getElementById('schedBookingStatus').value = '예약필요';
         document.getElementById('schedMemo').value = '';
       }
@@ -2558,6 +3327,83 @@
       // Close modal
       if (target.dataset.closeModal) {
         closeModal(target.dataset.closeModal);
+        return;
+      }
+
+      // Hub controls
+      if (target.id === 'hubGridAddCardBtn') {
+        openTripModal(null);
+        return;
+      }
+      if (target.classList.contains('hub-filter-btn')) {
+        hubFilter = target.dataset.hubFilter;
+        renderHub();
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+      if (target.dataset.openTrip) {
+        archive.activeTripId = target.dataset.openTrip;
+        archive.screen = 'trip';
+        if (leafletMap) { leafletMap.remove(); leafletMap = null; mapLayerGroup = null; }
+        try { location.hash = 'trip=' + target.dataset.openTrip; } catch (e) {}
+        renderAll();
+        return;
+      }
+      if (target.dataset.editTrip) {
+        openTripModal(target.dataset.editTrip);
+        return;
+      }
+      if (target.dataset.askDelTrip) {
+        const t = archive.trips.find(x => x.id === target.dataset.askDelTrip);
+        if (t) {
+          pendingDeleteTripId = t.id;
+          document.getElementById('deleteConfirmTitle').textContent = `'${t.name}' 삭제 확인`;
+          document.getElementById('deleteConfirmDesc').textContent = `이 여행의 일정·맛집·체크리스트가 모두 삭제됩니다. 계속할까요?`;
+          openModal('deleteConfirmModal');
+        }
+        return;
+      }
+      if (target.dataset.toggleShare) {
+        const t = archive.trips.find(x => x.id === target.dataset.toggleShare);
+        if (t) {
+          t.shareEnabled = (t.shareEnabled === false) ? true : false;
+          renderAll();
+          scheduleCloudPush(t.id);
+          showToast(t.shareEnabled ? `'${t.name}' 동행자 공유 링크를 켰습니다.` : `'${t.name}' 공유를 껐습니다. 기존 링크 접근이 차단됩니다.`);
+        }
+        return;
+      }
+      if (target.dataset.regenShare) {
+        const idx = archive.trips.findIndex(x => x.id === target.dataset.regenShare);
+        if (idx !== -1) {
+          const t = archive.trips[idx];
+          const oldId = t.id;
+          const newId = generateShareKey('trp');
+          t.id = newId;
+          t.shareEnabled = true;
+          if (archive.activeTripId === oldId) archive.activeTripId = newId;
+          if (fbDb && cloudConnected) {
+            fbDb.collection('trips').doc(newId).set(serializeTripForCloud(t)).then(() => {
+              deleteTripFromCloud(oldId);
+            }).catch(() => {});
+          }
+          renderAll(true);
+          copyTextSafe(getTripShareUrl(t));
+          showToast('기존 링크를 무효화하고 새 전용 공유 링크를 복사했습니다.');
+        }
+        return;
+      }
+      if (target.dataset.copyTripLink) {
+        const t = archive.trips.find(x => x.id === target.dataset.copyTripLink);
+        if (t) {
+          if (t.shareEnabled === false) {
+            showToast('현재 비공개 상태입니다. 먼저 공유 스위치를 켜 주세요.');
+            return;
+          }
+          const shareUrl = getTripShareUrl(t);
+          copyTextSafe(shareUrl);
+          showToast(`'${t.name}' 동행자 전용 링크를 복사했습니다 (로그인 불필요·다른 여행 비공개).`);
+        }
         return;
       }
 
@@ -2658,6 +3504,20 @@
           }));
           showToast(`${r.name}: '${r.bookingStatus}'(으)로 변경`);
           renderAll();
+        }
+        return;
+      }
+
+      // Cycle per-schedule transport mode
+      if (target.dataset.cycleSchedTransport) {
+        const day = state.days.find(d => d.id === state.activeDayId);
+        const item = day && day.items.find(i => i.id === target.dataset.cycleSchedTransport);
+        if (item) {
+          const modes = ['auto', 'walk', 'subway', 'bus', 'taxi', 'car'];
+          const next = modes[(modes.indexOf(item.transportMode || 'auto') + 1) % modes.length];
+          item.transportMode = next;
+          renderAll();
+          showToast(`이동수단 변경: ${TRANSPORT_META[next].name}`);
         }
         return;
       }
@@ -2803,6 +3663,7 @@
         placeId: document.getElementById('schedPlaceId').value,
         title: document.getElementById('schedTitle').value.trim(),
         category: document.getElementById('schedCategory').value,
+        transportMode: document.getElementById('schedTransport').value,
         bookingStatus: document.getElementById('schedBookingStatus').value,
         memo: document.getElementById('schedMemo').value.trim()
       };
@@ -2898,6 +3759,12 @@
         renderTimetable();
         if (window.lucide) lucide.createIcons();
       }
+      if (e.target.id === 'globalTransportSelect') {
+        state.transportMode = e.target.value;
+        renderAll();
+        showToast(`기본 이동수단을 '${TRANSPORT_META[state.transportMode].name}'(으)로 변경했습니다.`);
+        return;
+      }
       if (['restAreaFilter', 'restSortSelect'].includes(e.target.id)) {
         renderRestaurants();
         if (window.lucide) lucide.createIcons();
@@ -2920,15 +3787,149 @@
       }
     });
 
+    function copyTextSafe(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+        });
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    }
+
+    function openTripModal(editId = null) {
+      document.getElementById('tripEditId').value = editId || '';
+      const tmplSec = document.getElementById('tripTemplateSection');
+      if (editId) {
+        const t = archive.trips.find(x => x.id === editId);
+        if (t) {
+          document.getElementById('tripModalTitle').textContent = '여행 정보 수정';
+          document.getElementById('tripNameInput').value = t.name;
+          document.getElementById('tripStatusInput').value = t.status;
+          document.getElementById('tripDateInput').value = t.dateRange || '';
+          document.getElementById('tripSubtitleInput').value = t.subtitle || '';
+          document.getElementById('tripDescInput').value = t.description || '';
+          document.getElementById('tripTagsInput').value = (t.tags || []).join(', ');
+          tmplSec.classList.add('hidden');
+        }
+      } else {
+        document.getElementById('tripModalTitle').textContent = '새 여행 추가';
+        document.getElementById('tripForm').reset();
+        tmplSec.classList.remove('hidden');
+      }
+      openModal('tripModal');
+    }
+
+    document.getElementById('openNewTripModalBtn').addEventListener('click', () => openTripModal(null));
+    document.getElementById('hubBackupBtn').addEventListener('click', () => {
+      document.getElementById('jpyRateInput').value = state ? state.jpyRate : 920;
+      openModal('dataModal');
+    });
+    document.getElementById('hubResetTripsBtn').addEventListener('click', () => {
+      archive = createDefaultArchive();
+      state = getActiveTrip().data;
+      renderAll();
+      showToast('기본 여행 목록으로 복원되었습니다.');
+    });
+    document.getElementById('backToHubBtn').addEventListener('click', () => {
+      archive.screen = 'hub';
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      renderAll();
+    });
+    document.getElementById('tripSwitcherSelect').addEventListener('change', e => {
+      archive.activeTripId = e.target.value;
+      archive.screen = 'trip';
+      if (leafletMap) { leafletMap.remove(); leafletMap = null; mapLayerGroup = null; }
+      renderAll();
+      showToast(`'${getActiveTrip().name}' 여행으로 전환했습니다.`);
+    });
+    document.getElementById('hubSearchInput').addEventListener('input', () => {
+      renderHub();
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('tripForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = document.getElementById('tripEditId').value;
+      const tags = document.getElementById('tripTagsInput').value
+        .split(',')
+        .map(s => s.trim().replace(/^#/, ''))
+        .filter(Boolean);
+
+      if (editId) {
+        const t = archive.trips.find(x => x.id === editId);
+        if (t) {
+          t.name = document.getElementById('tripNameInput').value.trim();
+          t.status = document.getElementById('tripStatusInput').value;
+          t.dateRange = document.getElementById('tripDateInput').value.trim();
+          t.subtitle = document.getElementById('tripSubtitleInput').value.trim();
+          t.description = document.getElementById('tripDescInput').value.trim();
+          t.tags = tags;
+        }
+        closeModal('tripModal');
+        renderAll();
+        showToast('여행 정보가 수정되었습니다.');
+      } else {
+        const tmpl = document.getElementById('tripTemplateInput').value;
+        const newTrip = {
+          id: generateShareKey('trp'),
+          shareEnabled: true,
+          createdAt: Date.now(),
+          name: document.getElementById('tripNameInput').value.trim(),
+          status: document.getElementById('tripStatusInput').value,
+          dateRange: document.getElementById('tripDateInput').value.trim(),
+          subtitle: document.getElementById('tripSubtitleInput').value.trim(),
+          description: document.getElementById('tripDescInput').value.trim(),
+          tags,
+          data: createTripDataFromTemplate(tmpl)
+        };
+        archive.trips.unshift(newTrip);
+        archive.activeTripId = newTrip.id;
+        closeModal('tripModal');
+        renderAll();
+        showToast(`'${newTrip.name}' 여행이 생성되었습니다. '여행 매니저 열기'로 바로 편집하세요.`);
+      }
+    });
+
+    document.getElementById('confirmDeleteTripBtn').addEventListener('click', () => {
+      if (!pendingDeleteTripId) return;
+      if (archive.trips.length <= 1) {
+        closeModal('deleteConfirmModal');
+        showToast('최소 1개의 여행은 남겨두어야 합니다. 새 여행을 먼저 추가해 주세요.');
+        return;
+      }
+      const removed = archive.trips.find(t => t.id === pendingDeleteTripId);
+      const deletedId = pendingDeleteTripId;
+      archive.trips = archive.trips.filter(t => t.id !== deletedId);
+      deleteTripFromCloud(deletedId);
+      if (archive.activeTripId === deletedId) {
+        archive.activeTripId = archive.trips[0].id;
+      }
+      pendingDeleteTripId = null;
+      closeModal('deleteConfirmModal');
+      renderAll();
+      showToast(`'${removed ? removed.name : '선택한'}' 여행을 삭제했습니다.`);
+    });
+
     document.getElementById('exportJsonBtn').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'fukuoka_dudley_trip_plan.json';
+      a.download = 'yujin_all_trips_backup.json';
       a.click();
       URL.revokeObjectURL(url);
-      showToast('여행 계획 JSON 파일을 다운로드했습니다.');
+      showToast('전체 여행 아카이브 JSON 파일을 다운로드했습니다.');
     });
 
     document.getElementById('importJsonInput').addEventListener('change', e => {
@@ -2938,11 +3939,19 @@
       reader.onload = ev => {
         try {
           const parsed = JSON.parse(ev.target.result);
-          if (parsed && parsed.hotel && Array.isArray(parsed.restaurants) && Array.isArray(parsed.days)) {
+          if (parsed && Array.isArray(parsed.trips) && parsed.trips.length > 0) {
+            archive = parsed;
+            state = getActiveTrip().data;
+            closeModal('dataModal');
+            renderAll();
+            showToast('전체 여행 백업 데이터를 불러왔습니다.');
+          } else if (parsed && parsed.hotel && Array.isArray(parsed.restaurants)) {
+            const activeTrip = getActiveTrip();
+            if (activeTrip) activeTrip.data = parsed;
             state = parsed;
             closeModal('dataModal');
             renderAll();
-            showToast('백업 데이터를 불러왔습니다.');
+            showToast('현재 여행에 백업 데이터를 불러왔습니다.');
           } else {
             showToast('올바른 여행 계획 JSON 형식이 아닙니다.');
           }
@@ -2954,15 +3963,71 @@
     });
 
     document.getElementById('resetDefaultBtn').addEventListener('click', () => {
-      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      archive = createDefaultArchive();
+      state = getActiveTrip().data;
       closeModal('dataModal');
       renderAll();
-      showToast('초기 후쿠오카 여행 데이터로 복원되었습니다.');
+      showToast('초기 통합 여행 데이터로 복원되었습니다.');
     });
 
-    // Initial Boot
+    document.getElementById('adminAuthBtn').addEventListener('click', () => {
+      if (!initFirebaseSafe() || !fbAuth) {
+        showToast('Firebase 연결을 초기화할 수 없습니다.');
+        return;
+      }
+      if (cloudUser) {
+        fbAuth.signOut().then(() => {
+          if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
+          cloudUser = null;
+          cloudConnected = false;
+          updateCloudUiStatus();
+          showToast('관리자 로그아웃되었습니다.');
+        }).catch(() => {});
+      } else {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        fbAuth.signInWithPopup(provider).catch(err => {
+          if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+            fbAuth.signInWithRedirect(provider).catch(() => {
+              showToast('GitHub Pages 주소(psmania2002.github.io/fukuoka-trip/)에서 로그인해 주세요.');
+            });
+          } else {
+            showToast('로그인을 완료하지 못했습니다. Firebase 승인된 도메인을 확인해 주세요.');
+          }
+        });
+      }
+    });
+
+    // Initial Boot (supports #share=<secretKey> no-login companion mode & Admin Auth mode)
     window.addEventListener('DOMContentLoaded', () => {
-      renderAll();
+      const hashStr = location.hash || '';
+      const shareMatch = hashStr.match(/share=([^&]+)/);
+      if (shareMatch && shareMatch[1]) {
+        startGuestShareSync(decodeURIComponent(shareMatch[1]));
+        return;
+      }
+
+      if (initFirebaseSafe() && fbAuth) {
+        fbAuth.onAuthStateChanged(user => {
+          cloudUser = user || null;
+          if (user) {
+            startAdminCloudSync();
+          } else {
+            if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
+            cloudConnected = false;
+            updateCloudUiStatus();
+          }
+        });
+      }
+
+      try {
+        const m = hashStr.match(/trip=([^&]+)/);
+        if (m && archive.trips.some(t => t.id === m[1])) {
+          archive.activeTripId = m[1];
+          archive.screen = 'trip';
+        }
+      } catch (e) {}
+      renderAll(true);
+      updateCloudUiStatus();
     });
   </script>
 </body>
