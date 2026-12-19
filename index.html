@@ -753,30 +753,65 @@
 
   <!-- MODAL: Hotel Settings -->
   <div id="hotelModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-stone-200">
-      <div class="flex items-center justify-between mb-3">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl border border-stone-200 space-y-4">
+      <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-slate-900">기준 숙소 변경</h3>
         <button type="button" data-close-modal="hotelModal" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-      <p class="text-xs text-slate-500 mb-3">숙소를 변경하면 모든 식당의 이동수단별 소요시간·예상 요금과 지도 반경이 즉시 다시 계산됩니다.</p>
-      <div class="space-y-2 mb-4">
-        <button type="button" data-hotel-preset="nikko" class="hotel-preset-btn w-full text-left p-3 rounded-xl border border-stone-200 hover:border-slate-900 transition">
-          <div class="text-xs font-bold text-slate-900">호텔 닛코 후쿠오카 (하카타구치 지하연결)</div>
-          <div class="text-[11px] text-slate-500">博多駅前 2-18-25 · 하카타역 도보 3분</div>
+      <p class="text-xs text-slate-500">숙소 이름으로 검색하거나, 구글 지도 링크를 붙여넣거나, 아래 지도를 클릭하면 위도·경도가 자동 입력됩니다.</p>
+
+      <!-- 1. One-click presets -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button type="button" data-hotel-preset="nikko" class="hotel-preset-btn text-left p-2.5 rounded-xl border border-stone-200 hover:border-slate-900 transition">
+          <div class="text-xs font-bold text-slate-900">호텔 닛코 후쿠오카</div>
+          <div class="text-[11px] text-slate-500">하카타구치 도보 3분</div>
         </button>
-        <button type="button" data-hotel-preset="miyako" class="hotel-preset-btn w-full text-left p-3 rounded-xl border border-stone-200 hover:border-slate-900 transition">
-          <div class="text-xs font-bold text-slate-900">미야코 호텔 하카타 (치쿠시구치 직결)</div>
-          <div class="text-[11px] text-slate-500">博多駅東 2-1-1 · 하카타역 도보 1분 · 우오쿠라 2층 위치</div>
+        <button type="button" data-hotel-preset="miyako" class="hotel-preset-btn text-left p-2.5 rounded-xl border border-stone-200 hover:border-slate-900 transition">
+          <div class="text-xs font-bold text-slate-900">미야코 호텔 하카타</div>
+          <div class="text-[11px] text-slate-500">치쿠시구치 직결 1분</div>
         </button>
       </div>
-      <form id="customHotelForm" class="space-y-2.5 border-t border-stone-100 pt-3">
-        <div class="text-xs font-bold text-slate-800">직접 숙소 입력</div>
-        <input type="text" id="customHotelName" placeholder="숙소 이름" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
-        <div class="grid grid-cols-2 gap-2">
-          <input type="number" step="0.0001" id="customHotelLat" placeholder="위도 (예: 33.5900)" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
-          <input type="number" step="0.0001" id="customHotelLng" placeholder="경도 (예: 130.4200)" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+
+      <!-- 2. Hotel Name Search -->
+      <div class="space-y-2 border-t border-stone-100 pt-3">
+        <label class="block text-xs font-bold text-slate-800">1) 숙소 이름으로 자동 검색</label>
+        <div class="flex gap-2">
+          <input type="text" id="hotelSearchQuery" placeholder="예: JR 규슈 호텔 블러썸 하카타, 도미인 하카타..." class="flex-1 text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50 focus:outline-none focus:ring-2 focus:ring-slate-400" />
+          <button type="button" id="hotelSearchBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white shrink-0 transition">검색</button>
         </div>
-        <button type="submit" class="w-full py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">이 숙소로 적용</button>
+        <div id="hotelSearchResults" class="hidden space-y-1.5 max-h-36 overflow-y-auto"></div>
+      </div>
+
+      <!-- 3. Google Maps URL Paste -->
+      <div class="space-y-1.5">
+        <label class="block text-xs font-bold text-slate-800">2) 구글 지도 링크 붙여넣기 (좌표 자동 추출)</label>
+        <input type="text" id="hotelMapsUrlInput" placeholder="구글 지도 URL 또는 '33.5902, 130.4188' 붙여넣기..." class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50 focus:outline-none focus:ring-2 focus:ring-slate-400" />
+      </div>
+
+      <!-- 4. Click-to-pick Mini Map -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-slate-800">3) 지도에서 직접 클릭해서 위치 선택</label>
+          <span class="text-[11px] text-slate-400">지도를 클릭하면 핀이 이동합니다</span>
+        </div>
+        <div id="hotelPickerMap" class="w-full rounded-xl border border-stone-200 overflow-hidden" style="height: 176px;"></div>
+      </div>
+
+      <!-- 5. Final Apply Form -->
+      <form id="customHotelForm" class="space-y-2.5 border-t border-stone-100 pt-3">
+        <input type="hidden" id="customHotelAddress" value="" />
+        <input type="text" id="customHotelName" placeholder="숙소 이름 (예: 솔라리아 니시테츠 호텔)" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-0.5">위도 (자동 입력됨)</label>
+            <input type="number" step="0.000001" id="customHotelLat" placeholder="33.5900" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-1.5 bg-stone-50 text-slate-600" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-0.5">경도 (자동 입력됨)</label>
+            <input type="number" step="0.000001" id="customHotelLng" placeholder="130.4200" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-1.5 bg-stone-50 text-slate-600" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">이 숙소로 적용</button>
       </form>
     </div>
   </div>
@@ -3604,7 +3639,126 @@
     // Direct Button Handlers
     document.getElementById('openScheduleModalBtn').addEventListener('click', () => openScheduleModal(null));
     document.getElementById('openRestaurantModalBtn').addEventListener('click', () => openRestaurantModal(null));
-    document.getElementById('openHotelModalBtn').addEventListener('click', () => openModal('hotelModal'));
+    let hotelPickerMap = null;
+    let hotelPickerMarker = null;
+
+    function updateHotelPickerPin(lat, lng, pan = true) {
+      document.getElementById('customHotelLat').value = Number(lat).toFixed(6);
+      document.getElementById('customHotelLng').value = Number(lng).toFixed(6);
+      if (hotelPickerMap && window.L) {
+        if (!hotelPickerMarker) {
+          hotelPickerMarker = L.marker([lat, lng]).addTo(hotelPickerMap);
+        } else {
+          hotelPickerMarker.setLatLng([lat, lng]);
+        }
+        if (pan) hotelPickerMap.setView([lat, lng], 15);
+      }
+    }
+
+    function initHotelPickerMap() {
+      if (!window.L) return;
+      const lat = parseFloat(document.getElementById('customHotelLat').value) || state.hotel.lat;
+      const lng = parseFloat(document.getElementById('customHotelLng').value) || state.hotel.lng;
+      if (!hotelPickerMap) {
+        hotelPickerMap = L.map('hotelPickerMap').setView([lat, lng], 15);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 19
+        }).addTo(hotelPickerMap);
+        hotelPickerMap.on('click', ev => {
+          updateHotelPickerPin(ev.latlng.lat, ev.latlng.lng, false);
+          showToast('지도에서 선택한 위치의 좌표가 입력되었습니다.');
+        });
+      }
+      setTimeout(() => {
+        hotelPickerMap.invalidateSize();
+        updateHotelPickerPin(lat, lng, true);
+      }, 150);
+    }
+
+    function parseGoogleMapsCoords(input) {
+      const str = (input || '').trim();
+      if (!str) return null;
+      let m = str.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      m = str.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      m = str.match(/[?&](?:q|ll|query)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      m = str.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      return null;
+    }
+
+    async function searchHotelByName() {
+      const q = (document.getElementById('hotelSearchQuery').value || '').trim();
+      const box = document.getElementById('hotelSearchResults');
+      if (!q) {
+        showToast('검색할 숙소 이름이나 주소를 입력해 주세요.');
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="text-xs text-slate-500 px-2 py-2">숙소 위치를 검색하는 중...</div>';
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ko,ja,en&q=${encodeURIComponent(q)}`);
+        const items = await res.json();
+        if (!Array.isArray(items) || items.length === 0) {
+          box.innerHTML = '<div class="text-xs text-rose-600 px-2 py-2">검색 결과가 없습니다. 영문/일본어 이름이나 구글 지도 링크 붙여넣기를 이용해 보세요.</div>';
+          return;
+        }
+        box.innerHTML = items.map((it, idx) => {
+          const shortName = (it.name || it.display_name.split(',')[0] || q).replace(/"/g, '&quot;');
+          const addr = (it.display_name || '').replace(/"/g, '&quot;');
+          return `<button type="button" data-pick-hotel-idx="${idx}" data-pick-name="${shortName}" data-pick-addr="${addr}" data-pick-lat="${it.lat}" data-pick-lng="${it.lon}" class="hotel-pick-result w-full text-left px-3 py-2 rounded-xl bg-stone-50 hover:bg-sky-50 border border-stone-200 hover:border-sky-300 transition">
+            <div class="text-xs font-bold text-slate-900">${shortName}</div>
+            <div class="text-[11px] text-slate-500 truncate">${addr}</div>
+          </button>`;
+        }).join('');
+      } catch (e) {
+        box.innerHTML = '<div class="text-xs text-rose-600 px-2 py-2">검색 연결에 실패했습니다. 아래 구글 지도 링크 붙여넣기 또는 지도 클릭을 이용해 주세요.</div>';
+      }
+    }
+
+    document.getElementById('hotelSearchBtn').addEventListener('click', searchHotelByName);
+    document.getElementById('hotelSearchQuery').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); searchHotelByName(); }
+    });
+    document.getElementById('hotelSearchResults').addEventListener('click', e => {
+      const btn = e.target.closest('.hotel-pick-result');
+      if (!btn) return;
+      document.getElementById('customHotelName').value = btn.dataset.pickName;
+      document.getElementById('customHotelAddress').value = btn.dataset.pickAddr;
+      updateHotelPickerPin(parseFloat(btn.dataset.pickLat), parseFloat(btn.dataset.pickLng), true);
+      document.getElementById('hotelSearchResults').classList.add('hidden');
+      showToast(`'${btn.dataset.pickName}' 위치가 선택되었습니다. 아래 적용 버튼을 누르세요.`);
+    });
+
+    document.getElementById('hotelMapsUrlInput').addEventListener('input', e => {
+      const raw = e.target.value;
+      const coords = parseGoogleMapsCoords(raw);
+      if (coords) {
+        updateHotelPickerPin(coords.lat, coords.lng, true);
+        const nameMatch = raw.match(/\/place\/([^\/]+)\//);
+        if (nameMatch && !document.getElementById('customHotelName').value.trim()) {
+          try {
+            document.getElementById('customHotelName').value = decodeURIComponent(nameMatch[1].replace(/\+/g, ' '));
+          } catch (err) {}
+        }
+        showToast('구글 지도 링크에서 좌표를 자동 추출했습니다.');
+      }
+    });
+
+    document.getElementById('openHotelModalBtn').addEventListener('click', () => {
+      document.getElementById('customHotelName').value = state.hotel.name || '';
+      document.getElementById('customHotelAddress').value = state.hotel.address || '';
+      document.getElementById('customHotelLat').value = state.hotel.lat;
+      document.getElementById('customHotelLng').value = state.hotel.lng;
+      document.getElementById('hotelSearchQuery').value = '';
+      document.getElementById('hotelMapsUrlInput').value = '';
+      document.getElementById('hotelSearchResults').classList.add('hidden');
+      openModal('hotelModal');
+      initHotelPickerMap();
+    });
     document.getElementById('openDataModalBtn').addEventListener('click', () => {
       document.getElementById('jpyRateInput').value = state.jpyRate;
       openModal('dataModal');
@@ -3724,7 +3878,7 @@
       state.hotel = {
         id: 'hotel_custom',
         name: document.getElementById('customHotelName').value.trim(),
-        address: '사용자 지정 숙소',
+        address: document.getElementById('customHotelAddress').value.trim() || '사용자 지정 숙소',
         lat: parseFloat(document.getElementById('customHotelLat').value),
         lng: parseFloat(document.getElementById('customHotelLng').value)
       };
