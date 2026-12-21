@@ -617,14 +617,23 @@
             </div>
           </div>
 
-          <p class="text-[11px] text-amber-800 bg-amber-50 rounded-lg p-2">항공편은 실시간 조회하지 않습니다. 예약 확인서의 공항·출발/도착시간·터미널을 입력해 주세요. 편명은 확인 링크를 생성할 뿐 예약 완료를 의미하지 않습니다.</p>
+          <!-- Reservation SMS/Email Auto-Parser -->
+          <div class="space-y-1.5 bg-white/90 rounded-xl p-2.5 border border-emerald-200">
+            <div class="flex items-center justify-between gap-2">
+              <label for="flightPasteInput" class="text-[11px] font-bold text-emerald-900">📋 예약 확인 문자·이메일 붙여넣기 (자동 입력)</label>
+              <button type="button" id="parseFlightPasteBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 transition">자동 추출</button>
+            </div>
+            <textarea id="flightPasteInput" rows="2" placeholder="예: RF321 2027-03-27 청주(CJJ) 15:30 → 후쿠오카(FUK) 17:00&#10;왕복 예약 문자·이메일을 통째로 붙여넣어도 출국·귀국편이 자동 입력됩니다." class="w-full text-xs border border-emerald-200 rounded-lg px-2.5 py-1.5 bg-emerald-50/30 focus:outline-none focus:ring-2 focus:ring-emerald-400"></textarea>
+            <div class="text-[10px] text-slate-500">기준 정렬: <strong>출국편은 도착시간 기준</strong>, <strong>입국·귀국편은 출발시간 기준</strong>으로 타임테이블에 자동 배치됩니다.</div>
+          </div>
+
           <!-- Primary Leg (Outbound or Inbound) -->
           <div class="space-y-2 bg-white/80 rounded-xl p-2.5 border border-sky-200/80">
-            <div class="text-[11px] font-bold text-sky-800" id="primaryFlightLegLabel">🛫 출국 항공편 (1일차 자동 배치)</div>
+            <div class="text-[11px] font-bold text-sky-800" id="primaryFlightLegLabel">🛫 출국 항공편 (도착시간 기준 배치)</div>
             <div class="grid grid-cols-12 gap-1.5 items-end">
               <div class="col-span-5">
                 <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">편명 *</label>
-                <input type="text" id="schedFlightNo" placeholder="예: KE787, LJ261" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white uppercase" />
+                <input type="text" id="schedFlightNo" placeholder="예: RF321, KE787" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white uppercase" />
               </div>
               <div class="col-span-4">
                 <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">탑승 날짜 *</label>
@@ -634,18 +643,24 @@
                 <button type="button" id="lookupFlightBtn" class="w-full py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition">편명 확인</button>
               </div>
             </div>
-            <div class="grid grid-cols-3 gap-1.5">
+            <div class="grid grid-cols-2 gap-1.5">
               <div>
-                <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">도착 시간</label>
+                <label class="block text-[10px] font-semibold text-slate-600 mb-0.5" id="schedFlightDepLabel">출발 시간</label>
+                <input type="time" id="schedFlightDep" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-600 mb-0.5" id="schedFlightArrLabel">도착 시간 (타임테이블 기준)</label>
                 <input type="time" id="schedFlightArrival" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white" />
               </div>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
               <div>
                 <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">출발 → 도착 공항</label>
                 <input type="text" id="schedFlightRoute" placeholder="예: 청주(CJJ) → 후쿠오카(FUK)" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white" />
               </div>
               <div>
                 <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">터미널 · PNR</label>
-                <input type="text" id="schedFlightTerminal" placeholder="예약 확인서의 터미널" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white" />
+                <input type="text" id="schedFlightTerminal" placeholder="예약 확인서의 터미널·예약번호" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white" />
               </div>
             </div>
             <div id="flightLiveCheckWrap" class="hidden text-[11px] flex items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5">
@@ -667,12 +682,12 @@
                 <input type="date" id="schedReturnFlightDate" class="w-full text-xs border border-indigo-200 rounded-lg px-1.5 py-1.5 bg-white" />
               </div>
               <div class="col-span-3">
-                <button type="button" id="lookupReturnFlightBtn" class="w-full py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition">자동 연동</button>
+                <button type="button" id="lookupReturnFlightBtn" class="w-full py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition">편명 확인</button>
               </div>
             </div>
             <div class="grid grid-cols-2 gap-1.5">
               <div>
-                <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">귀국 출발 시간</label>
+                <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">귀국 출발 시간 (타임테이블 기준)</label>
                 <input type="time" id="schedReturnDepTime" value="17:30" class="w-full text-xs border border-indigo-200 rounded-lg px-2 py-1.5 bg-white" />
               </div>
               <div>
@@ -699,7 +714,7 @@
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">시간</label>
+            <label id="schedTimeLabel" class="block text-xs font-semibold text-slate-700 mb-1">시간</label>
             <input type="time" id="schedTime" required class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
           </div>
           <div>
@@ -4381,7 +4396,7 @@
             <div class="p-3.5 rounded-xl border ${item.category === '항공편' ? 'border-sky-200 border-l-4 border-l-sky-500 bg-sky-50/30' : item.category === '숙소' ? 'border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/20' : 'border-stone-200 bg-white'} hover:border-slate-300 transition shadow-2xs">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-start gap-3 min-w-0">
-                  <div class="px-2.5 py-1 rounded-lg ${item.category === '항공편' ? 'bg-sky-600' : 'bg-slate-900'} text-white text-xs font-bold shrink-0">${esc(item.time)}${item.flightInfo && item.flightInfo.arrival ? ' → ' + item.flightInfo.arrival : ''}</div>
+                  <div class="px-2.5 py-1 rounded-lg ${item.category === '항공편' ? (item.flightInfo && item.flightInfo.direction === 'inbound' ? 'bg-indigo-600' : 'bg-sky-600') : 'bg-slate-900'} text-white text-xs font-bold shrink-0">${item.flightInfo ? (item.flightInfo.direction === 'inbound' ? '출발 ' + esc(item.flightInfo.departure || item.time) : '도착 ' + esc(item.flightInfo.arrival || item.time)) : esc(item.time)}</div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       ${linkedRest
@@ -4393,7 +4408,8 @@
                     ${item.flightInfo ? `
                       <div class="flex items-center gap-1.5 flex-wrap mt-1 text-[11px]">
                         ${item.flightInfo.direction ? `<span class="px-2 py-0.5 rounded-md font-bold ${item.flightInfo.direction === 'inbound' ? 'bg-indigo-100 text-indigo-900 border border-indigo-200' : 'bg-sky-100 text-sky-900 border border-sky-200'}">${item.flightInfo.direction === 'inbound' ? '🛬 입국·귀국' : '🛫 출국'}</span>` : ''}
-                        ${item.flightInfo.date ? `<span class="px-2 py-0.5 rounded-md font-semibold bg-white text-slate-700 border border-stone-200">${item.flightInfo.date}</span>` : ''}
+                        ${item.flightInfo.date ? `<span class="px-2 py-0.5 rounded-md font-semibold bg-white text-slate-700 border border-stone-200">${esc(item.flightInfo.date)}</span>` : ''}
+                        ${(item.flightInfo.departure || item.flightInfo.arrival) ? `<span class="px-2 py-0.5 rounded-md font-semibold bg-amber-50 text-amber-900 border border-amber-200">${esc(item.flightInfo.departure || '?')} 출발 → ${esc(item.flightInfo.arrival || '?')} 도착</span>` : ''}
                         ${item.flightInfo.flightNo ? `<span class="px-2 py-0.5 rounded-md font-bold bg-sky-100 text-sky-900 border border-sky-200">✈ ${item.flightInfo.flightNo}</span>` : ''}
                         ${item.flightInfo.route ? `<span class="px-2 py-0.5 rounded-md font-semibold bg-white text-slate-700 border border-sky-200">${item.flightInfo.route}</span>` : ''}
                         ${item.flightInfo.terminal ? `<span class="px-2 py-0.5 rounded-md font-medium bg-stone-100 text-slate-600">${item.flightInfo.terminal}</span>` : ''}
@@ -4909,6 +4925,25 @@
       sel.value = selectedId || '';
     }
 
+    function syncFlightAnchorTime() {
+      const fltSec = document.getElementById('flightFieldsSection');
+      const timeLabel = document.getElementById('schedTimeLabel');
+      const depLabel = document.getElementById('schedFlightDepLabel');
+      const arrLabel = document.getElementById('schedFlightArrLabel');
+      if (!fltSec || fltSec.classList.contains('hidden')) {
+        if (timeLabel) timeLabel.textContent = '시간';
+        return;
+      }
+      const isIn = activeFlightDirMode === 'inbound';
+      const depVal = document.getElementById('schedFlightDep')?.value || '';
+      const arrVal = document.getElementById('schedFlightArrival')?.value || '';
+      if (timeLabel) timeLabel.textContent = isIn ? '타임테이블 기준 시간 (입국: 출발 기준)' : '타임테이블 기준 시간 (출국: 도착 기준)';
+      if (depLabel) depLabel.textContent = isIn ? '출발 시간 (타임테이블 기준)' : '출발 시간';
+      if (arrLabel) arrLabel.textContent = isIn ? '도착 시간' : '도착 시간 (타임테이블 기준)';
+      const anchor = isIn ? (depVal || arrVal) : (arrVal || depVal);
+      if (anchor) document.getElementById('schedTime').value = anchor;
+    }
+
     function setScheduleFlightMode(isFlight) {
       const genBtn = document.getElementById('schedModeGeneralBtn');
       const fltBtn = document.getElementById('schedModeFlightBtn');
@@ -4928,6 +4963,7 @@
           document.getElementById('schedCategory').value = '식사';
         }
       }
+      syncFlightAnchorTime();
     }
 
     function ensureHotelStaysInit() {
@@ -5127,6 +5163,7 @@
       '7C': { name: '제주항공', icnTerminal: '인천 T1', defaultDepOut: '08:15', defaultDepIn: '10:50' },
       TW: { name: '티웨이항공', icnTerminal: '인천 T1', defaultDepOut: '09:05', defaultDepIn: '11:40' },
       ZE: { name: '이스타항공', icnTerminal: '인천 T1', defaultDepOut: '09:20', defaultDepIn: '11:55' },
+      RF: { name: '에어로케이', icnTerminal: '청주 국제선', defaultDepOut: '15:30', defaultDepIn: '19:20' },
       YP: { name: '에어프레미아', icnTerminal: '인천 T1', defaultDepOut: '09:00', defaultDepIn: '12:30' },
       JL: { name: '일본항공(JAL)', icnTerminal: '인천 T1', defaultDepOut: '10:00', defaultDepIn: '14:00' },
       NH: { name: '전일본공수(ANA)', icnTerminal: '인천 T1', defaultDepOut: '10:15', defaultDepIn: '14:15' },
@@ -5158,14 +5195,192 @@
       const lbl = document.getElementById('primaryFlightLegLabel');
       const retBox = document.getElementById('returnFlightLegBox');
       if (mode === 'inbound') {
-        lbl.textContent = '🛬 입국·귀국 항공편';
+        lbl.textContent = '🛬 입국·귀국 항공편 (출발시간 기준 배치)';
         retBox.classList.add('hidden');
       } else if (mode === 'roundtrip') {
-        lbl.textContent = '🛫 출국 항공편 (1일차 자동 배치)';
+        lbl.textContent = '🛫 출국 항공편 (도착시간 기준 배치)';
         retBox.classList.remove('hidden');
       } else {
-        lbl.textContent = '🛫 출국 항공편';
+        lbl.textContent = '🛫 출국 항공편 (도착시간 기준 배치)';
         retBox.classList.add('hidden');
+      }
+      syncFlightAnchorTime();
+    }
+
+    const AIRPORT_TOKENS = [
+      { code: 'ICN', label: '인천(ICN)', country: 'KR', re: /(?:인천(?:국제)?(?:공항)?|\bICN\b)/i },
+      { code: 'CJJ', label: '청주(CJJ)', country: 'KR', re: /(?:청주(?:국제)?(?:공항)?|\bCJJ\b)/i },
+      { code: 'GMP', label: '김포(GMP)', country: 'KR', re: /(?:김포(?:국제)?(?:공항)?|\bGMP\b)/i },
+      { code: 'PUS', label: '김해(PUS)', country: 'KR', re: /(?:김해(?:국제)?(?:공항)?|부산(?:공항)?|\bPUS\b)/i },
+      { code: 'TAE', label: '대구(TAE)', country: 'KR', re: /(?:대구(?:국제)?(?:공항)?|\bTAE\b)/i },
+      { code: 'CJU', label: '제주(CJU)', country: 'KR', re: /(?:제주(?:국제)?(?:공항)?|\bCJU\b)/i },
+      { code: 'MWX', label: '무안(MWX)', country: 'KR', re: /(?:무안(?:국제)?(?:공항)?|\bMWX\b)/i },
+      { code: 'FUK', label: '후쿠오카(FUK)', country: 'JP', re: /(?:후쿠오카(?:공항)?|\bFUK\b)/i },
+      { code: 'NRT', label: '나리타(NRT)', country: 'JP', re: /(?:나리타(?:공항)?|도쿄\s*나리타|\bNRT\b)/i },
+      { code: 'HND', label: '하네다(HND)', country: 'JP', re: /(?:하네다(?:공항)?|도쿄\s*하네다|\bHND\b)/i },
+      { code: 'KIX', label: '간사이(KIX)', country: 'JP', re: /(?:간사이(?:공항)?|오사카(?:공항)?|\bKIX\b)/i },
+      { code: 'CTS', label: '삿포로(CTS)', country: 'JP', re: /(?:삿포로|신치토세|\bCTS\b)/i },
+      { code: 'OKA', label: '오키나와(OKA)', country: 'JP', re: /(?:오키나와|나하(?:공항)?|\bOKA\b)/i }
+    ];
+
+    function parseSingleFlightSegment(seg, defaultYear) {
+      const text = String(seg || '').trim();
+      if (!text) return null;
+      let flightNo = '';
+      const fMatch = text.match(/(?:^|[\s([,:\/-])((?:7C|KE|OZ|LJ|BX|RS|TW|ZE|YP|RF|JL|NH|MM|XJ|TR|SQ|CX|BR|CI|VN|VJ|PR|5J)\s?\d{2,4})(?=$|[\s)\],.:\/-])/i);
+      if (fMatch) flightNo = fMatch[1].replace(/\s+/g, '').toUpperCase();
+
+      let dateStr = '';
+      let dm = text.match(/(20\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?/);
+      if (dm) {
+        dateStr = `${dm[1]}-${String(dm[2]).padStart(2, '0')}-${String(dm[3]).padStart(2, '0')}`;
+      } else {
+        dm = text.match(/(?:^|[^\d])(\d{1,2})\s*[/.월]\s*(\d{1,2})\s*일?(?:\s*\([월화수목금토일]\))?/);
+        if (dm && +dm[1] >= 1 && +dm[1] <= 12 && +dm[2] >= 1 && +dm[2] <= 31) {
+          dateStr = `${defaultYear}-${String(dm[1]).padStart(2, '0')}-${String(dm[2]).padStart(2, '0')}`;
+        }
+      }
+
+      const times = [];
+      const timeRe = /(?:^|[^\d])([01]?\d|2[0-3])\s*(?::|시\s*)([0-5]\d)\s*분?(?!\d)/g;
+      let tm;
+      while ((tm = timeRe.exec(text)) !== null) {
+        times.push(`${String(tm[1]).padStart(2, '0')}:${tm[2]}`);
+      }
+      const depTime = times[0] || '';
+      const arrTime = times[1] || '';
+
+      const foundAirports = [];
+      AIRPORT_TOKENS.forEach(ap => {
+        const reG = new RegExp(ap.re.source, 'gi');
+        let am;
+        while ((am = reG.exec(text)) !== null) {
+          foundAirports.push({ idx: am.index, ...ap });
+        }
+      });
+      foundAirports.sort((a, b) => a.idx - b.idx);
+      const uniqueAirports = [];
+      foundAirports.forEach(ap => {
+        if (uniqueAirports.length === 0 || uniqueAirports[uniqueAirports.length - 1].code !== ap.code) {
+          uniqueAirports.push(ap);
+        }
+      });
+      const fromAp = uniqueAirports[0] || null;
+      const toAp = uniqueAirports[1] || null;
+      const route = fromAp && toAp ? `${fromAp.label} → ${toAp.label}` : (fromAp ? fromAp.label : '');
+
+      let direction = 'outbound';
+      if (/귀국|입국|복귀|오는\s*편|리턴|return|inbound/i.test(text)) direction = 'inbound';
+      else if (fromAp && toAp) {
+        if (fromAp.country !== 'KR' && toAp.country === 'KR') direction = 'inbound';
+        else if (fromAp.country === 'KR' && toAp.country !== 'KR') direction = 'outbound';
+      }
+
+      const termParts = [];
+      const tMatches = text.match(/(?:제?[12]터미널|T[12]|국제선\s*터미널|국제선)/gi);
+      if (tMatches) termParts.push([...new Set(tMatches.map(s => s.trim()))].join(' · '));
+      const pnrMatch = text.match(/(?:예약번호|예약코드|PNR|확인번호)\s*[:：]?\s*([A-Z0-9]{5,8})/i);
+      if (pnrMatch) termParts.push('예약번호 ' + pnrMatch[1].toUpperCase());
+      const terminal = termParts.join(' / ');
+
+      if (!flightNo && !depTime && !route && !dateStr) return null;
+      return { flightNo, date: dateStr, departure: depTime, arrival: arrTime, route, terminal, direction };
+    }
+
+    function parseFlightReservationText(rawText) {
+      const cleaned = String(rawText || '').trim();
+      if (!cleaned) return [];
+      const activeTrip = getActiveTrip();
+      const defaultYear = (activeTrip && activeTrip.startDate && /^\d{4}/.test(activeTrip.startDate))
+        ? activeTrip.startDate.slice(0, 4)
+        : String(new Date().getFullYear());
+
+      const fRe = /(?:^|[\s([,:\/-])((?:7C|KE|OZ|LJ|BX|RS|TW|ZE|YP|RF|JL|NH|MM|XJ|TR|SQ|CX|BR|CI|VN|VJ|PR|5J)\s?\d{2,4})(?=$|[\s)\],.:\/-])/gi;
+      const fPositions = [];
+      let m;
+      while ((m = fRe.exec(cleaned)) !== null) {
+        fPositions.push(m.index);
+      }
+
+      let segments = [];
+      if (fPositions.length >= 2) {
+        let splitIdx = fPositions[1];
+        const prevNl = cleaned.lastIndexOf('\n', splitIdx);
+        if (prevNl > fPositions[0]) splitIdx = prevNl;
+        segments = [cleaned.slice(0, splitIdx), cleaned.slice(splitIdx)];
+      } else {
+        const retSplit = cleaned.search(/(?:^|\n)\s*(?:오는\s*편|귀국편?|입국편?|여정\s*2|구간\s*2|\[?귀국\]?|\[?오는편\]?|return)/i);
+        if (retSplit > 10) {
+          segments = [cleaned.slice(0, retSplit), cleaned.slice(retSplit)];
+        } else {
+          const linesWith2Times = cleaned.split(/\r?\n/).filter(l => (l.match(/([01]?\d|2[0-3]):[0-5]\d/g) || []).length >= 2);
+          if (linesWith2Times.length >= 2) {
+            segments = [linesWith2Times[0], linesWith2Times[1]];
+          } else {
+            segments = [cleaned];
+          }
+        }
+      }
+
+      const sharedPnr = cleaned.match(/(?:예약번호|예약코드|PNR|확인번호)\s*[:：]?\s*([A-Z0-9]{5,8})/i);
+      const parsed = segments.map(s => parseSingleFlightSegment(s, defaultYear)).filter(Boolean);
+      if (sharedPnr) {
+        parsed.forEach(p => {
+          if (!p.terminal.includes(sharedPnr[1].toUpperCase())) {
+            p.terminal = p.terminal ? `${p.terminal} / 예약번호 ${sharedPnr[1].toUpperCase()}` : `예약번호 ${sharedPnr[1].toUpperCase()}`;
+          }
+        });
+      }
+      if (parsed.length >= 2) {
+        parsed[0].direction = 'outbound';
+        parsed[1].direction = 'inbound';
+      }
+      return parsed;
+    }
+
+    function applyParsedFlightText() {
+      const raw = (document.getElementById('flightPasteInput')?.value || '').trim();
+      if (!raw) {
+        showToast('예약 확인 문자나 이메일 내용을 먼저 붙여넣어 주세요.');
+        return;
+      }
+      const legs = parseFlightReservationText(raw);
+      if (legs.length === 0) {
+        showToast('편명·시간·공항 정보를 찾지 못했습니다. 예: RF321 03/27 청주 15:30 → 후쿠오카 17:00');
+        return;
+      }
+      const fillPrimary = leg => {
+        if (leg.flightNo) document.getElementById('schedFlightNo').value = leg.flightNo;
+        if (leg.date) document.getElementById('schedFlightDate').value = leg.date;
+        if (leg.departure) document.getElementById('schedFlightDep').value = leg.departure;
+        if (leg.arrival) document.getElementById('schedFlightArrival').value = leg.arrival;
+        if (leg.route) document.getElementById('schedFlightRoute').value = leg.route;
+        if (leg.terminal) document.getElementById('schedFlightTerminal').value = leg.terminal;
+        const info = leg.flightNo ? parseFlightCodeDetails(leg.flightNo, leg.direction) : null;
+        const label = leg.direction === 'inbound' ? '입국·귀국' : '출국';
+        document.getElementById('schedTitle').value = `${label} · ${info && info.valid ? info.airline.name + ' ' + info.cleaned : (leg.flightNo || '항공편')}`;
+        if (/FUK|후쿠오카/i.test(leg.route || '')) document.getElementById('schedPlaceId').value = 'airport_fuk';
+      };
+
+      if (legs.length >= 2) {
+        setFlightDirectionMode('roundtrip');
+        fillPrimary(legs[0]);
+        const ret = legs[1];
+        if (ret.flightNo) document.getElementById('schedReturnFlightNo').value = ret.flightNo;
+        if (ret.date) document.getElementById('schedReturnFlightDate').value = ret.date;
+        if (ret.departure) document.getElementById('schedReturnDepTime').value = ret.departure;
+        if (ret.arrival) document.getElementById('schedReturnArrTime').value = ret.arrival;
+        if (ret.route) document.getElementById('schedReturnRoute').value = ret.route;
+        if (ret.terminal) document.getElementById('schedReturnTerminal').value = ret.terminal;
+        syncFlightAnchorTime();
+        showToast(`왕복 항공편 2건을 자동 입력했습니다 (출국 도착 ${legs[0].arrival || legs[0].departure || '-'} / 귀국 출발 ${ret.departure || '-'}).`);
+      } else {
+        const leg = legs[0];
+        setFlightDirectionMode(leg.direction === 'inbound' ? 'inbound' : 'outbound');
+        fillPrimary(leg);
+        syncFlightAnchorTime();
+        const basis = leg.direction === 'inbound' ? `출발 ${leg.departure || '-'} 기준` : `도착 ${leg.arrival || '-'} 기준`;
+        showToast(`항공편 정보를 자동 입력했습니다 (${basis}).`);
       }
     }
 
@@ -5191,6 +5406,8 @@
       const lastDayObj = state.days[state.days.length - 1] || activeDayObj;
       document.getElementById('schedFlightDate').value = (activeDayObj && activeDayObj.dateStr) ? activeDayObj.dateStr : '';
       document.getElementById('schedReturnFlightDate').value = (lastDayObj && lastDayObj.dateStr) ? lastDayObj.dateStr : '';
+      if (document.getElementById('flightPasteInput')) document.getElementById('flightPasteInput').value = '';
+      if (document.getElementById('schedFlightDep')) document.getElementById('schedFlightDep').value = '';
       document.getElementById('schedFlightArrival').value = '';
       document.getElementById('schedFlightRoute').value = '';
       document.getElementById('schedFlightTerminal').value = '';
@@ -5217,12 +5434,14 @@
           document.getElementById('schedBookingStatus').value = item.bookingStatus;
           document.getElementById('schedMemo').value = item.memo || '';
           if (item.flightInfo) {
+            const isIn = item.flightInfo.direction === 'inbound';
             document.getElementById('schedFlightNo').value = item.flightInfo.flightNo || '';
             document.getElementById('schedFlightDate').value = item.flightInfo.date || '';
-            document.getElementById('schedFlightArrival').value = item.flightInfo.arrival || '';
+            document.getElementById('schedFlightDep').value = item.flightInfo.departure || (isIn ? item.time : '');
+            document.getElementById('schedFlightArrival').value = item.flightInfo.arrival || (!isIn ? item.time : '');
             document.getElementById('schedFlightRoute').value = item.flightInfo.route || '';
             document.getElementById('schedFlightTerminal').value = item.flightInfo.terminal || '';
-            setFlightDirectionMode(item.flightInfo.direction === 'inbound' ? 'inbound' : 'outbound');
+            setFlightDirectionMode(isIn ? 'inbound' : 'outbound');
           }
           setScheduleFlightMode(item.category === '항공편' || !!item.flightInfo);
         }
@@ -6528,6 +6747,9 @@
     document.querySelectorAll('.flight-dir-btn').forEach(btn => {
       btn.addEventListener('click', () => setFlightDirectionMode(btn.dataset.flightDir));
     });
+    document.getElementById('parseFlightPasteBtn').addEventListener('click', applyParsedFlightText);
+    document.getElementById('schedFlightDep').addEventListener('change', syncFlightAnchorTime);
+    document.getElementById('schedFlightArrival').addEventListener('change', syncFlightAnchorTime);
     document.getElementById('lookupFlightBtn').addEventListener('click', () => applyFlightAutoLookup(false));
     document.getElementById('lookupReturnFlightBtn').addEventListener('click', () => applyFlightAutoLookup(true));
     document.getElementById('schedFlightNo').addEventListener('keydown', e => {
@@ -6590,6 +6812,7 @@
       const catVal = document.getElementById('schedCategory').value;
       const fNo = document.getElementById('schedFlightNo').value.trim().toUpperCase();
       const fDate = document.getElementById('schedFlightDate').value.trim();
+      const fDep = (document.getElementById('schedFlightDep')?.value || '').trim();
       const fArr = document.getElementById('schedFlightArrival').value.trim();
       const fRoute = document.getElementById('schedFlightRoute').value.trim();
       const fTerm = document.getElementById('schedFlightTerminal').value.trim();
@@ -6601,9 +6824,11 @@
       }
       if(isFlight&&fDate&&!state.days.some(d=>d.dateStr===fDate)){showToast('항공편 날짜가 여행 기간 밖입니다. 여행 날짜를 먼저 확인하세요.');return;}
       if(isFlight&&activeFlightDirMode==='roundtrip'){const d=document.getElementById('schedReturnFlightDate').value;if(!state.days.some(x=>x.dateStr===d)||!document.getElementById('schedReturnDepTime').value||!document.getElementById('schedReturnFlightNo').value.trim()){showToast('왕복 항공편의 귀국 날짜·편명·출발 시간을 입력하세요.');return;}}
+      const rawTime = document.getElementById('schedTime').value;
+      const anchorTime = isFlight ? (primaryDir === 'inbound' ? (fDep || rawTime) : (fArr || rawTime || fDep)) : rawTime;
       const payload = {
         id: editId || generateShareKey('s'),
-        time: document.getElementById('schedTime').value,
+        time: anchorTime,
         partySize: isFlight ? 'all' : document.getElementById('schedParty').value,
         placeId: document.getElementById('schedPlaceId').value || (isFlight && /FUK|후쿠오카/i.test(fRoute) ? 'airport_fuk' : ''),
         title: titleVal,
@@ -6611,7 +6836,7 @@
         transportMode: document.getElementById('schedTransport').value,
         bookingStatus: document.getElementById('schedBookingStatus').value,
         memo: document.getElementById('schedMemo').value.trim(),
-        flightInfo: isFlight ? { direction: primaryDir, date: fDate, flightNo: fNo, arrival: fArr, route: fRoute, terminal: fTerm } : null
+        flightInfo: isFlight ? { direction: primaryDir, date: fDate, flightNo: fNo, departure: fDep || (primaryDir === 'inbound' ? anchorTime : ''), arrival: fArr || (primaryDir === 'outbound' ? anchorTime : ''), route: fRoute, terminal: fTerm } : null
       };
 
       if (editId) {
@@ -6641,7 +6866,7 @@
             transportMode: 'auto',
             bookingStatus: '확인 필요',
             memo: document.getElementById('schedMemo').value.trim(),
-            flightInfo: { direction: 'inbound', date: rDate, flightNo: rNo, arrival: rArr, route: rRoute, terminal: rTerm }
+            flightInfo: { direction: 'inbound', date: rDate, flightNo: rNo, departure: rDep, arrival: rArr, route: rRoute, terminal: rTerm }
           });
           lastDay.items.sort((a, b) => a.time.localeCompare(b.time));
         }
