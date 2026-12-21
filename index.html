@@ -11,6 +11,7 @@
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.5/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.5/firebase-auth-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.5/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
     body {
@@ -617,13 +618,18 @@
             </div>
           </div>
 
-          <!-- Reservation SMS/Email Auto-Parser -->
+          <!-- Reservation SMS/Email/Screenshot Auto-Parser -->
           <div class="space-y-1.5 bg-white/90 rounded-xl p-2.5 border border-emerald-200">
-            <div class="flex items-center justify-between gap-2">
-              <label for="flightPasteInput" class="text-[11px] font-bold text-emerald-900">📋 예약 확인 문자·이메일 붙여넣기 (자동 입력)</label>
-              <button type="button" id="parseFlightPasteBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 transition">자동 추출</button>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <label for="flightPasteInput" class="text-[11px] font-bold text-emerald-900">📋 예약 문자·이메일·캡처 이미지 자동 입력</label>
+              <div class="flex items-center gap-1.5">
+                <input type="file" id="flightOcrFileInput" accept="image/*" class="hidden" />
+                <button type="button" id="flightOcrBtn" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 text-white shrink-0 transition">🖼️ 캡처 올리기</button>
+                <button type="button" id="parseFlightPasteBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 transition">자동 추출</button>
+              </div>
             </div>
-            <textarea id="flightPasteInput" rows="2" placeholder="예: RF321 2027-03-27 청주(CJJ) 15:30 → 후쿠오카(FUK) 17:00&#10;왕복 예약 문자·이메일을 통째로 붙여넣어도 출국·귀국편이 자동 입력됩니다." class="w-full text-xs border border-emerald-200 rounded-lg px-2.5 py-1.5 bg-emerald-50/30 focus:outline-none focus:ring-2 focus:ring-emerald-400"></textarea>
+            <textarea id="flightPasteInput" rows="2" placeholder="예: RF321 2027-03-27 청주(CJJ) 15:30 → 후쿠오카(FUK) 17:00&#10;문자·이메일 텍스트를 붙여넣거나, 캡처 이미지를 업로드/Ctrl+V로 바로 붙여넣으세요." class="w-full text-xs border border-emerald-200 rounded-lg px-2.5 py-1.5 bg-emerald-50/30 focus:outline-none focus:ring-2 focus:ring-emerald-400"></textarea>
+            <div id="flightOcrStatus" class="hidden text-[11px] font-medium text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5"></div>
             <div class="text-[10px] text-slate-500">기준 정렬: <strong>출국편은 도착시간 기준</strong>, <strong>입국·귀국편은 출발시간 기준</strong>으로 타임테이블에 자동 배치됩니다.</div>
           </div>
 
@@ -948,6 +954,22 @@
           </button>
         </div>
         <div id="hotelStaysList" class="space-y-1.5"></div>
+      </div>
+
+      <!-- 0. Hotel Reservation Screenshot / Text Auto-Parser -->
+      <div class="space-y-1.5 border-t border-stone-100 pt-3">
+        <div class="bg-emerald-50/70 rounded-xl p-2.5 border border-emerald-200 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <label for="hotelPasteInput" class="text-[11px] font-bold text-emerald-900">📋 숙소 예약 캡처 이미지·확인 메일 자동 입력</label>
+            <div class="flex items-center gap-1.5">
+              <input type="file" id="hotelOcrFileInput" accept="image/*" class="hidden" />
+              <button type="button" id="hotelOcrBtn" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 text-white shrink-0 transition">🖼️ 캡처 올리기</button>
+              <button type="button" id="parseHotelPasteBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 transition">자동 추출</button>
+            </div>
+          </div>
+          <textarea id="hotelPasteInput" rows="2" placeholder="아고다·부킹닷컴·트립닷컴 예약 화면 캡처를 올리거나 Ctrl+V로 붙여넣으세요. (호텔명·체크인/아웃 날짜·시간·주소 자동 추출)" class="w-full text-xs border border-emerald-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"></textarea>
+          <div id="hotelOcrStatus" class="hidden text-[11px] font-medium text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5"></div>
+        </div>
       </div>
 
       <!-- 1. Hotel Name Search -->
@@ -5384,6 +5406,195 @@
       }
     }
 
+    async function runImageOcrToText(file, statusEl) {
+      if (!file) return '';
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.textContent = '🔍 이미지 글자 인식(OCR) 엔진 준비 중... (최초 1회는 언어 데이터 로딩에 5~10초 소요)';
+      }
+      if (typeof Tesseract === 'undefined' || !Tesseract.recognize) {
+        if (statusEl) statusEl.textContent = '⚠️ OCR 라이브러리가 아직 로드되지 않았습니다. 잠시 후 다시 시도해 주세요.';
+        showToast('OCR 엔진을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
+        return '';
+      }
+      try {
+        const res = await Tesseract.recognize(file, 'kor+eng', {
+          logger: m => {
+            if (!statusEl) return;
+            if (m.status === 'loading tesseract core' || m.status === 'initializing tesseract') {
+              statusEl.textContent = '⚙️ OCR 엔진 초기화 중...';
+            } else if (m.status === 'loading language traineddata') {
+              const pct = Math.round((m.progress || 0) * 100);
+              statusEl.textContent = `📥 한국어·영어 인식 모델 다운로드 중... (${pct}%)`;
+            } else if (m.status === 'recognizing text') {
+              const pct = Math.round((m.progress || 0) * 100);
+              statusEl.textContent = `🔍 예약 화면 텍스트 인식 중... (${pct}%)`;
+            }
+          }
+        });
+        const text = (res && res.data && res.data.text) ? res.data.text.trim() : '';
+        if (statusEl) {
+          statusEl.textContent = text
+            ? '✅ 이미지 텍스트 인식 완료! 아래 인식 결과를 바탕으로 항목을 자동 채웠습니다.'
+            : '⚠️ 이미지에서 텍스트를 찾지 못했습니다. 해상도가 선명한 캡처 이미지로 다시 시도해 주세요.';
+        }
+        return text;
+      } catch (err) {
+        console.error('OCR error:', err);
+        if (statusEl) statusEl.textContent = '❌ 이미지 인식 중 오류가 발생했습니다. 네트워크 연결을 확인하거나 텍스트를 직접 붙여넣어 주세요.';
+        showToast('이미지 글자 인식에 실패했습니다.');
+        return '';
+      }
+    }
+
+    function parseHotelReservationText(rawText) {
+      const text = String(rawText || '').replace(/\r/g, '\n');
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const res = { hotelName: '', address: '', checkInDate: '', checkOutDate: '', checkInTime: '', checkOutTime: '' };
+
+      // 1. Extract dates (YYYY-MM-DD, YYYY.MM.DD, YYYY/MM/DD, YYYY년 M월 D일, Mon DD YYYY, DD Mon YYYY)
+      const monthMap = {
+        jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+        jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12
+      };
+      const foundDates = [];
+      const pushDate = (y, m, d) => {
+        const yi = parseInt(y, 10), mi = parseInt(m, 10), di = parseInt(d, 10);
+        if (yi >= 2024 && yi <= 2035 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31) {
+          const iso = `${yi}-${String(mi).padStart(2, '0')}-${String(di).padStart(2, '0')}`;
+          if (!foundDates.includes(iso)) foundDates.push(iso);
+        }
+      };
+      for (const m of text.matchAll(/(20\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?/g)) {
+        pushDate(m[1], m[2], m[3]);
+      }
+      for (const m of text.matchAll(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/gi)) {
+        pushDate(m[3], monthMap[m[1].toLowerCase().slice(0, 3)], m[2]);
+      }
+      for (const m of text.matchAll(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?,?\s+(20\d{2})\b/gi)) {
+        pushDate(m[3], monthMap[m[2].toLowerCase().slice(0, 3)], m[1]);
+      }
+      if (foundDates.length >= 1) res.checkInDate = foundDates[0];
+      if (foundDates.length >= 2) {
+        const sorted = [...foundDates].sort();
+        res.checkInDate = sorted[0];
+        res.checkOutDate = sorted[sorted.length - 1];
+      }
+
+      // 2. Extract check-in / check-out times
+      const normalizeTime = (hStr, mStr, mer) => {
+        let h = parseInt(hStr, 10);
+        const min = parseInt(mStr, 10);
+        if (isNaN(h) || isNaN(min) || h > 23 || min > 59) return '';
+        if (mer) {
+          const ml = mer.toLowerCase();
+          if ((ml === 'pm' || ml === '오후') && h < 12) h += 12;
+          if ((ml === 'am' || ml === '오전') && h === 12) h = 0;
+        }
+        return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+      };
+      const ciTimeM = text.match(/(?:체크인|입실|check[\s-]*in)[^\n]{0,45}?(?:(오전|오후)\s*)?(\d{1,2})\s*[:시]\s*(\d{2})\s*(am|pm)?/i);
+      if (ciTimeM) res.checkInTime = normalizeTime(ciTimeM[2], ciTimeM[3], ciTimeM[1] || ciTimeM[4]);
+      const coTimeM = text.match(/(?:체크아웃|퇴실|check[\s-]*out)[^\n]{0,45}?(?:(오전|오후)\s*)?(\d{1,2})\s*[:시]\s*(\d{2})\s*(am|pm)?/i);
+      if (coTimeM) res.checkOutTime = normalizeTime(coTimeM[2], coTimeM[3], coTimeM[1] || coTimeM[4]);
+
+      // 3. Extract address
+      const addrLabelM = text.match(/(?:주소|위치|address)\s*[:：]\s*([^\n]{5,120})/i);
+      if (addrLabelM) {
+        res.address = addrLabelM[1].trim();
+      } else {
+        const addrLine = lines.find(l => /(?:〒\s*\d{3}-?\d{4}|Hakata-ku|Chuo-ku|Fukuoka|후쿠오카시|하카타구|주오구|福岡市)/i.test(l) && l.length >= 8 && l.length <= 140);
+        if (addrLine) res.address = addrLine;
+      }
+
+      // 4. Extract hotel name
+      const nameLabelM = text.match(/(?:숙소명|호텔명|숙박\s*시설|property\s*name|hotel\s*name|accommodation)\s*[:：]\s*([^\n]{2,90})/i);
+      if (nameLabelM) {
+        res.hotelName = nameLabelM[1].trim();
+      } else {
+        const hotelKw = /(?:호텔|리조트|료칸|호스텔|게스트하우스|도미인|포르자|솔라리아|니시테츠|미쓰이|다이와|리치몬드|토큐|힐튼|하얏트|그랜드|플라자|인\s|hotel|inn\b|resort|ryokan|hostel|dormy|forza|solaria|nishitetsu|mitsui|daiwa|richmond|tokyu|hilton|hyatt|grand|plaza|villa|suites|residence|hakata|tenjin|nakasu)/i;
+        const skipKw = /^(?:예약\s*번호|예약\s*확인|결제|금액|체크인|체크아웃|주소|전화|booking\s*id|confirmation|check[\s-]*in|check[\s-]*out|address|total|price|agoda|booking\.com|trip\.com|expedia)/i;
+        const candidate = lines.find(l => l.length >= 3 && l.length <= 85 && hotelKw.test(l) && !skipKw.test(l) && l !== res.address);
+        if (candidate) {
+          res.hotelName = candidate.replace(/^[\[\(【]\s*숙소\s*[\]\)】]\s*/i, '').trim();
+        }
+      }
+      return res;
+    }
+
+    function applyParsedHotelText() {
+      const raw = (document.getElementById('hotelPasteInput')?.value || '').trim();
+      if (!raw) { showToast('예약 확인 텍스트를 붙여넣거나 캡처 이미지를 올려주세요.'); return; }
+      const p = parseHotelReservationText(raw);
+      let applied = 0;
+      if (p.hotelName) {
+        document.getElementById('customHotelName').value = p.hotelName;
+        document.getElementById('hotelSearchQuery').value = p.hotelName;
+        applied++;
+      }
+      if (p.address) {
+        document.getElementById('customHotelAddress').value = p.address;
+        applied++;
+      }
+      if (p.checkInTime) {
+        document.getElementById('hotelCheckInTime').value = p.checkInTime;
+        applied++;
+      }
+      if (p.checkOutTime) {
+        document.getElementById('hotelCheckOutTime').value = p.checkOutTime;
+        applied++;
+      }
+      if (p.checkInDate && Array.isArray(state.days)) {
+        const ciDay = state.days.find(d => d.dateStr === p.checkInDate);
+        if (ciDay && document.getElementById('hotelCheckInDay')) {
+          document.getElementById('hotelCheckInDay').value = ciDay.id;
+          applied++;
+        }
+      }
+      if (p.checkOutDate && Array.isArray(state.days)) {
+        const coDay = state.days.find(d => d.dateStr === p.checkOutDate);
+        if (coDay && document.getElementById('hotelCheckOutDay')) {
+          document.getElementById('hotelCheckOutDay').value = coDay.id;
+          applied++;
+        }
+      }
+      if (applied === 0) {
+        showToast('숙소명·날짜를 자동 인식하지 못했습니다. 텍스트를 조금 다듬거나 직접 검색해 주세요.');
+        return;
+      }
+      if (p.hotelName && typeof searchHotelByName === 'function') {
+        searchHotelByName();
+      }
+      const summary = [
+        p.hotelName ? `숙소: ${p.hotelName}` : '',
+        p.checkInDate ? `체크인 ${p.checkInDate}${p.checkInTime ? ' ' + p.checkInTime : ''}` : '',
+        p.checkOutDate ? `체크아웃 ${p.checkOutDate}${p.checkOutTime ? ' ' + p.checkOutTime : ''}` : ''
+      ].filter(Boolean).join(' · ');
+      showToast(`✅ 숙소 정보 자동 입력 완료! (${summary || applied + '개 항목'}) 지도 검색 결과에서 위치를 확인해 주세요.`);
+    }
+
+    async function handleOcrImageFile(file, target) {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        showToast('이미지 파일(PNG, JPG 등)만 인식할 수 있습니다.');
+        return;
+      }
+      const isFlight = target === 'flight';
+      const statusEl = document.getElementById(isFlight ? 'flightOcrStatus' : 'hotelOcrStatus');
+      const inputEl = document.getElementById(isFlight ? 'flightPasteInput' : 'hotelPasteInput');
+      const btnEl = document.getElementById(isFlight ? 'flightOcrBtn' : 'hotelOcrBtn');
+      if (btnEl) { btnEl.disabled = true; btnEl.classList.add('opacity-60'); }
+      try {
+        const extractedText = await runImageOcrToText(file, statusEl);
+        if (extractedText && inputEl) {
+          inputEl.value = extractedText;
+          if (isFlight) applyParsedFlightText();
+          else applyParsedHotelText();
+        }
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.classList.remove('opacity-60'); }
+      }
+    }
+
     function applyFlightAutoLookup(isReturnLeg=false) {
       const codeEl=document.getElementById(isReturnLeg?'schedReturnFlightNo':'schedFlightNo');
       const dateEl=document.getElementById(isReturnLeg?'schedReturnFlightDate':'schedFlightDate');
@@ -5407,6 +5618,7 @@
       document.getElementById('schedFlightDate').value = (activeDayObj && activeDayObj.dateStr) ? activeDayObj.dateStr : '';
       document.getElementById('schedReturnFlightDate').value = (lastDayObj && lastDayObj.dateStr) ? lastDayObj.dateStr : '';
       if (document.getElementById('flightPasteInput')) document.getElementById('flightPasteInput').value = '';
+      if (document.getElementById('flightOcrStatus')) { document.getElementById('flightOcrStatus').classList.add('hidden'); document.getElementById('flightOcrStatus').textContent = ''; }
       if (document.getElementById('schedFlightDep')) document.getElementById('schedFlightDep').value = '';
       document.getElementById('schedFlightArrival').value = '';
       document.getElementById('schedFlightRoute').value = '';
@@ -6724,6 +6936,8 @@
       loadStayIntoHotelForm(stays[0]);
       document.getElementById('hotelSearchQuery').value = '';
       document.getElementById('hotelMapsUrlInput').value = '';
+      if (document.getElementById('hotelPasteInput')) document.getElementById('hotelPasteInput').value = '';
+      if (document.getElementById('hotelOcrStatus')) { document.getElementById('hotelOcrStatus').classList.add('hidden'); document.getElementById('hotelOcrStatus').textContent = ''; }
       document.getElementById('hotelSearchResults').classList.add('hidden');
       openModal('hotelModal');
       initHotelPickerMap();
@@ -6748,6 +6962,35 @@
       btn.addEventListener('click', () => setFlightDirectionMode(btn.dataset.flightDir));
     });
     document.getElementById('parseFlightPasteBtn').addEventListener('click', applyParsedFlightText);
+    document.getElementById('flightOcrBtn').addEventListener('click', () => document.getElementById('flightOcrFileInput').click());
+    document.getElementById('flightOcrFileInput').addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      if (f) handleOcrImageFile(f, 'flight');
+      e.target.value = '';
+    });
+    document.getElementById('flightPasteInput').addEventListener('paste', e => {
+      const items = (e.clipboardData && e.clipboardData.items) ? Array.from(e.clipboardData.items) : [];
+      const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+      if (imgItem) {
+        e.preventDefault();
+        handleOcrImageFile(imgItem.getAsFile(), 'flight');
+      }
+    });
+    document.getElementById('parseHotelPasteBtn').addEventListener('click', applyParsedHotelText);
+    document.getElementById('hotelOcrBtn').addEventListener('click', () => document.getElementById('hotelOcrFileInput').click());
+    document.getElementById('hotelOcrFileInput').addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      if (f) handleOcrImageFile(f, 'hotel');
+      e.target.value = '';
+    });
+    document.getElementById('hotelPasteInput').addEventListener('paste', e => {
+      const items = (e.clipboardData && e.clipboardData.items) ? Array.from(e.clipboardData.items) : [];
+      const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+      if (imgItem) {
+        e.preventDefault();
+        handleOcrImageFile(imgItem.getAsFile(), 'hotel');
+      }
+    });
     document.getElementById('schedFlightDep').addEventListener('change', syncFlightAnchorTime);
     document.getElementById('schedFlightArrival').addEventListener('change', syncFlightAnchorTime);
     document.getElementById('lookupFlightBtn').addEventListener('click', () => applyFlightAutoLookup(false));
