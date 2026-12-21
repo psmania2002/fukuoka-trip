@@ -858,16 +858,29 @@
           <textarea id="restMemo" rows="2" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></textarea>
         </div>
 
-        <div class="flex items-center justify-between pt-2">
-          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800">
-            <input type="checkbox" id="restSavedFlag" /> 내 저장 장소(후쿠오카더들리)로 표시
-          </label>
-          <div class="flex gap-2">
-            <button type="button" data-close-modal="restaurantModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">취소</button>
-            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">저장</button>
-          </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="restaurantModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">저장</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- FLOATING HOVER POPOVER: Place Quick Info & Google Maps -->
+  <div id="placeHoverPopover" class="fixed z-50 hidden w-80 max-w-[90vw] bg-white rounded-2xl shadow-2xl border border-stone-200 p-3.5 text-xs pointer-events-auto transition-opacity"></div>
+
+  <!-- MODAL: Place Detail View -->
+  <div id="placeDetailModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl border border-stone-200 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div id="placeDetailBadges" class="flex items-center gap-1.5 flex-wrap mb-1.5"></div>
+          <h3 id="placeDetailTitle" class="text-base font-bold text-slate-900 leading-snug"></h3>
+        </div>
+        <button type="button" data-close-modal="placeDetailModal" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500 shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="placeDetailBody" class="space-y-2.5 text-xs text-slate-700"></div>
+      <div id="placeDetailActions" class="pt-3 border-t border-stone-100 flex items-center justify-between gap-2 flex-wrap"></div>
     </div>
   </div>
 
@@ -4017,7 +4030,10 @@
                   <div class="px-2.5 py-1 rounded-lg ${item.category === '항공편' ? 'bg-sky-600' : 'bg-slate-900'} text-white text-xs font-bold shrink-0">${item.time}${item.flightInfo && item.flightInfo.arrival ? ' → ' + item.flightInfo.arrival : ''}</div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="text-sm font-bold text-slate-900">${item.title}</span>
+                      ${linkedRest
+                        ? `<button type="button" data-place-detail="${linkedRest.id}" class="text-left text-sm font-bold text-slate-900 hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-4 transition">${item.title}</button>`
+                        : `<span class="text-sm font-bold text-slate-900">${item.title}</span>`
+                      }
                       ${linkedRest && linkedRest.saved ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">★ 저장</span>' : ''}
                     </div>
                     ${item.flightInfo ? `
@@ -4123,7 +4139,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-xs font-bold text-slate-900">${c.name}</span>
+                  <button type="button" data-place-detail="${c.id}" class="text-left text-xs font-bold text-slate-900 hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-2 transition">${c.name}</button>
                   ${c.saved ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800">★저장</span>' : ''}
                 </div>
                 <div class="text-[11px] text-slate-600 mt-0.5 flex items-center gap-2 flex-wrap">
@@ -4295,7 +4311,7 @@
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${r.walkInfo.mode === 'walk' ? 'bg-emerald-50 text-emerald-800' : 'bg-indigo-50 text-indigo-800'}">${r.walkInfo.label}</span>
                     ${Array.isArray(r.savedLists) && r.savedLists.length > 0 ? r.savedLists.map(l => `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">★ ${l}</span>`).join('') : (r.saved ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">★ 내 저장 장소</span>' : '')}
                   </div>
-                  <h3 class="text-sm font-bold text-slate-900">${r.name}</h3>
+                  <button type="button" data-place-detail="${r.id}" class="text-left text-sm font-bold text-slate-900 hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-4 transition">${r.name}</button>
                 </div>
                 <button type="button" data-cycle-rest-status="${r.id}" class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus}</button>
               </div>
@@ -4351,7 +4367,7 @@
         <div class="p-3 rounded-xl border border-stone-200 bg-stone-50/70 flex flex-col gap-2">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="text-xs font-bold text-slate-900 flex items-center gap-1 flex-wrap">${r.name} <span class="text-amber-600 font-semibold">★ ${r.rating || ''}</span> ${(r.savedLists || []).map(l => `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-100 text-amber-900">${l}</span>`).join('')}</div>
+              <div class="text-xs font-bold text-slate-900 flex items-center gap-1 flex-wrap"><button type="button" data-place-detail="${r.id}" class="text-left hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-2 transition">${r.name}</button> <span class="text-amber-600 font-semibold">★ ${r.rating || ''}</span> ${(r.savedLists || []).map(l => `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-100 text-amber-900">${l}</span>`).join('')}</div>
               <div class="text-[11px] text-slate-600 mt-0.5">${r.walkInfo.label} · ${r.hours}</div>
             </div>
             <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus}</span>
@@ -4933,7 +4949,6 @@
           document.getElementById('restLat').value = r.lat;
           document.getElementById('restLng').value = r.lng;
           document.getElementById('restMemo').value = r.memo || '';
-          document.getElementById('restSavedFlag').checked = !!r.saved;
         }
       } else {
         document.getElementById('restModalTitle').textContent = '새 식당 추가';
@@ -4954,10 +4969,196 @@
       return order[(idx + 1) % order.length];
     }
 
+    function getPlaceGoogleMapsUrl(r) {
+      if (!r) return 'https://www.google.com/maps';
+      if (r.bookingUrl && /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(r.bookingUrl)) {
+        return r.bookingUrl;
+      }
+      if (isFinite(r.lat) && isFinite(r.lng)) {
+        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.name + ' ' + r.lat.toFixed(6) + ',' + r.lng.toFixed(6))}`;
+      }
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.name)}`;
+    }
+
+    function getPlaceDirectionsUrl(r) {
+      const origin = (state && state.hotel && isFinite(state.hotel.lat)) ? `${state.hotel.lat},${state.hotel.lng}` : '';
+      const dest = (isFinite(r.lat) && isFinite(r.lng)) ? `${r.lat},${r.lng}` : encodeURIComponent(r.name);
+      return origin
+        ? `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}`
+        : `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+    }
+
+    let _hoverShowTimer = null;
+    let _hoverHideTimer = null;
+
+    function hidePlaceHoverPopover(immediate = false) {
+      clearTimeout(_hoverShowTimer);
+      clearTimeout(_hoverHideTimer);
+      const pop = document.getElementById('placeHoverPopover');
+      if (!pop) return;
+      if (immediate) {
+        pop.classList.add('hidden');
+      } else {
+        _hoverHideTimer = setTimeout(() => pop.classList.add('hidden'), 240);
+      }
+    }
+
+    function showPlaceHoverPopover(restId, anchorEl) {
+      if (!state || !Array.isArray(state.restaurants)) return;
+      const r = state.restaurants.find(x => x.id === restId);
+      const pop = document.getElementById('placeHoverPopover');
+      if (!r || !pop || !anchorEl) return;
+
+      const travel = getTravelInfo(state.hotel, r);
+      const mapsUrl = getPlaceGoogleMapsUrl(r);
+      const dirUrl = getPlaceDirectionsUrl(r);
+      const safeName = (r.name || '').replace(/</g, '&lt;');
+      const safeMemo = (r.memo || '').replace(/</g, '&lt;');
+      const listsHtml = Array.isArray(r.savedLists) && r.savedLists.length > 0
+        ? r.savedLists.map(l => `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900">★ ${l.replace(/</g, '&lt;')}</span>`).join('')
+        : '';
+
+      pop.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1 flex-wrap mb-1">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-stone-100 text-slate-700">${(r.category || '').replace(/</g, '&lt;')}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${travel.mode === 'walk' ? 'bg-emerald-50 text-emerald-800' : 'bg-indigo-50 text-indigo-800'}">${travel.label}</span>
+                ${listsHtml}
+              </div>
+              <div class="text-xs font-bold text-slate-900 leading-snug">${safeName}</div>
+            </div>
+            <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus || '확인'}</span>
+          </div>
+          <div class="space-y-1 text-[11px] text-slate-600">
+            <div><strong class="text-slate-800">영업:</strong> ${(r.hours || '확인 필요').replace(/</g, '&lt;')}</div>
+            <div><strong class="text-slate-800">예산·예약:</strong> ${formatCost(r.costJpy)} · ${(r.bookable || '확인 필요').replace(/</g, '&lt;')}</div>
+            ${r.drinks ? `<div><strong class="text-slate-800">주류/특징:</strong> ${r.drinks.replace(/</g, '&lt;')}</div>` : ''}
+            ${safeMemo ? `<p class="text-[11px] text-slate-500 line-clamp-2 pt-0.5">${safeMemo}</p>` : ''}
+          </div>
+          <div class="pt-2 border-t border-stone-100 flex items-center justify-between gap-1.5 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold transition">구글맵 보기 ↗</a>
+              <a href="${dirUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-slate-800 text-[11px] font-semibold transition">길찾기</a>
+            </div>
+            <button type="button" data-open-full-detail="${r.id}" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition">상세보기</button>
+          </div>
+        </div>
+      `;
+
+      pop.classList.remove('hidden');
+      const rect = anchorEl.getBoundingClientRect();
+      const popRect = pop.getBoundingClientRect();
+      let left = rect.left;
+      if (left + popRect.width > window.innerWidth - 12) {
+        left = Math.max(12, window.innerWidth - popRect.width - 12);
+      }
+      let top = rect.bottom + 8;
+      if (top + popRect.height > window.innerHeight - 12) {
+        top = Math.max(12, rect.top - popRect.height - 8);
+      }
+      pop.style.left = `${left}px`;
+      pop.style.top = `${top}px`;
+    }
+
+    function openPlaceDetailModal(restId) {
+      hidePlaceHoverPopover(true);
+      if (!state || !Array.isArray(state.restaurants)) return;
+      const r = state.restaurants.find(x => x.id === restId);
+      if (!r) return;
+
+      const travel = getTravelInfo(state.hotel, r);
+      const mapsUrl = getPlaceGoogleMapsUrl(r);
+      const dirUrl = getPlaceDirectionsUrl(r);
+      const hasExtraBookingUrl = r.bookingUrl && !/google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(r.bookingUrl);
+
+      document.getElementById('placeDetailTitle').textContent = r.name;
+      document.getElementById('placeDetailBadges').innerHTML = `
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-stone-100 text-slate-700">${(r.category || '').replace(/</g, '&lt;')}</span>
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-stone-100 text-slate-700">${(r.area || '').replace(/</g, '&lt;')}</span>
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${travel.mode === 'walk' ? 'bg-emerald-50 text-emerald-800' : 'bg-indigo-50 text-indigo-800'}">숙소에서 ${travel.label}</span>
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus || '확인 필요'}</span>
+        ${(Array.isArray(r.savedLists) ? r.savedLists : []).map(l => `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-900">★ ${l.replace(/</g, '&lt;')}</span>`).join('')}
+      `;
+
+      document.getElementById('placeDetailBody').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-stone-50 rounded-xl p-3 border border-stone-200">
+          <div><div class="text-[11px] text-slate-500">영업시간</div><div class="font-semibold text-slate-900 mt-0.5">${(r.hours || '구글지도 확인').replace(/</g, '&lt;')}</div></div>
+          <div><div class="text-[11px] text-slate-500">예상 1인 비용 · 예약</div><div class="font-semibold text-slate-900 mt-0.5">${formatCost(r.costJpy)} · ${(r.bookable || '확인 필요').replace(/</g, '&lt;')}</div></div>
+          <div><div class="text-[11px] text-slate-500">주류 · 추천 포인트</div><div class="font-semibold text-slate-900 mt-0.5">${(r.drinks || '현장 확인').replace(/</g, '&lt;')}</div></div>
+          <div><div class="text-[11px] text-slate-500">평점 · 인원</div><div class="font-semibold text-slate-900 mt-0.5">${(r.rating || '정보').replace(/</g, '&lt;')} · ${(r.partySizes || []).map(p => p + '인').join(', ')}</div></div>
+        </div>
+        ${r.memo ? `<div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200/70 text-slate-700 leading-relaxed"><div class="text-[11px] font-bold text-amber-900 mb-1">메모 · 주소</div>${r.memo.replace(/</g, '&lt;')}</div>` : ''}
+        <div class="text-[11px] text-slate-400">좌표: ${isFinite(r.lat) ? r.lat.toFixed(6) : '-'}, ${isFinite(r.lng) ? r.lng.toFixed(6) : '-'}</div>
+      `;
+
+      document.getElementById('placeDetailActions').innerHTML = `
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">구글맵 보기 ↗</a>
+          <a href="${dirUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">길찾기 ↗</a>
+          ${hasExtraBookingUrl ? `<a href="${r.bookingUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-semibold transition">예약 링크 ↗</a>` : ''}
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-detail-edit-rest="${r.id}" class="px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 transition">수정</button>
+          <button type="button" data-detail-add-sched="${r.id}" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">+ 일정 추가</button>
+        </div>
+      `;
+
+      openModal('placeDetailModal');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.addEventListener('mouseover', e => {
+      if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
+      const trigger = e.target.closest('[data-place-detail]');
+      if (trigger) {
+        clearTimeout(_hoverHideTimer);
+        clearTimeout(_hoverShowTimer);
+        const rid = trigger.dataset.placeDetail;
+        _hoverShowTimer = setTimeout(() => showPlaceHoverPopover(rid, trigger), 180);
+        return;
+      }
+      if (e.target.closest('#placeHoverPopover')) {
+        clearTimeout(_hoverHideTimer);
+      }
+    });
+
+    document.addEventListener('mouseout', e => {
+      const fromTrigger = e.target.closest('[data-place-detail]');
+      const fromPop = e.target.closest('#placeHoverPopover');
+      if (!fromTrigger && !fromPop) return;
+      const toEl = e.relatedTarget;
+      if (toEl && (toEl.closest('#placeHoverPopover') || toEl.closest('[data-place-detail]'))) return;
+      hidePlaceHoverPopover(false);
+    });
+
     // Event Listeners
     document.addEventListener('click', e => {
       const target = e.target.closest('button');
       if (!target) return;
+
+      if (target.dataset.placeDetail) {
+        openPlaceDetailModal(target.dataset.placeDetail);
+        return;
+      }
+      if (target.dataset.openFullDetail) {
+        openPlaceDetailModal(target.dataset.openFullDetail);
+        return;
+      }
+      if (target.dataset.detailEditRest) {
+        const rid = target.dataset.detailEditRest;
+        closeModal('placeDetailModal');
+        openRestaurantModal(rid);
+        return;
+      }
+      if (target.dataset.detailAddSched) {
+        const rid = target.dataset.detailAddSched;
+        const r = state.restaurants.find(x => x.id === rid);
+        closeModal('placeDetailModal');
+        openScheduleModal(null, { placeId: rid, title: r ? r.name : '', time: '18:30', category: '식사' });
+        return;
+      }
 
       // Close modal
       if (target.dataset.closeModal) {
@@ -6194,8 +6395,8 @@
         name: document.getElementById('restName').value.trim(),
         category: document.getElementById('restCategory').value,
         area: document.getElementById('restArea').value,
-        saved: document.getElementById('restSavedFlag').checked,
-        savedLists: document.getElementById('restSavedFlag').checked ? ['직접 저장'] : [],
+        saved: true,
+        savedLists: editId ? ((state.restaurants.find(x => x.id === editId)?.savedLists) || ['직접 등록']) : ['직접 등록'],
         rating: '직접 등록',
         hours: document.getElementById('restHours').value.trim() || '11:00-22:00',
         openStart: 11,
