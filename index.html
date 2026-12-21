@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>후쿠오카 올인원 여행 매니저 · 모든 이동수단 지원</title>
+  <title>후쿠오카 올인원 여행 매니저 v2 · 안정화 버전</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -47,6 +47,14 @@
       font-size: 12px;
       color: #ffffff;
     }
+    @media (max-width: 639px) {
+      header .text-xs { font-size: 12px; }
+      .fixed.inset-0 > div { max-height: 92dvh; overflow-y: auto; }
+      input, select, textarea { font-size: 16px !important; }
+      button, a { touch-action: manipulation; }
+      #tripManagerShell header { position: relative; }
+      #hubView header { position: relative; }
+    }
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -78,10 +86,11 @@
           </div>
           <div>
             <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">여행 일정 아카이브</h1>
-            <p class="text-xs text-slate-500">별도 페이지 생성 없이 모든 여행을 한곳에서 생성·관리·삭제하는 통합 매니저</p>
+            <p class="text-xs text-slate-500">모든 여행을 한곳에서 관리 · v2 안정화</p>
           </div>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
+          <span id="cloudSyncDetail" class="text-[11px] text-slate-500 w-full sm:w-auto">로컬 저장 상태 확인 중</span><button type="button" id="retryCloudSync" class="text-[11px] underline text-sky-700">동기화 재시도</button>
           <span id="cloudSyncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
             <span class="w-2 h-2 rounded-full bg-amber-500"></span> 로컬 모드
           </span>
@@ -103,7 +112,7 @@
       <section id="cloudNoticeBanner" class="bg-sky-50 border border-sky-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900">
         <div class="flex items-center gap-2">
           <i data-lucide="cloud" class="w-4 h-4 text-sky-600 shrink-0"></i>
-          <span id="cloudNoticeText">오른쪽 위 <b>관리자 로그인</b>을 누르면 실시간 클라우드 동기화와 여행별 비밀 공유 링크(비로그인 동행자 공동편집)가 활성화됩니다.</span>
+          <span id="cloudNoticeText">관리자 로그인 후 클라우드 동기화와 동행자 편집을 사용할 수 있습니다. 새 여행은 기본 비공개이며, 공유는 서버 권한 설정에 따릅니다.</span>
         </div>
       </section>
 
@@ -128,7 +137,7 @@
 
       <footer class="bg-stone-100/80 border border-stone-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <span>새 여행을 추가하면 별도 URL을 만들 필요 없이 즉시 독립된 타임테이블·맛집·지도 공간이 생성됩니다.</span>
-        <button type="button" id="hubResetTripsBtn" class="text-xs font-semibold text-slate-600 hover:text-rose-700 underline">기본 목록 복원</button>
+        <button type="button" id="hubResetTripsBtn" class="text-xs font-semibold text-slate-600 hover:text-rose-700 underline">누락된 기본 목록 복원</button>
       </footer>
     </main>
   </div>
@@ -151,10 +160,10 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> 실시간 공동편집
               </span>
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-200">
-                <i data-lucide="bookmark" class="w-3 h-3"></i> 구글지도 3개 목록 연동 (하카타 맛집·Saved·더들리)
+                <i data-lucide="bookmark" class="w-3 h-3"></i> 구글지도 3개 저장 목록 (등록 자료)
               </span>
             </div>
-            <p class="text-xs text-slate-500 truncate" id="headerHotelSummary">기준 숙소: 호텔 닛코 후쿠오카 · 도보·지하철·버스·택시·렌터카 지원</p>
+            <span id="tripSyncStatus" class="text-[11px] text-slate-500"></span> <button type="button" id="retryTripSync" class="text-[11px] text-sky-700 underline">동기화 재시도</button><p class="text-xs text-slate-500 truncate" id="headerHotelSummary">기준 숙소: 호텔 닛코 후쿠오카 · 도보·지하철·버스·택시·렌터카 지원</p>
           </div>
         </div>
 
@@ -304,6 +313,8 @@
           </div>
         </div>
 
+        <div class="flex items-center justify-between gap-2 flex-wrap"><button type="button" id="copyPlacesFromTrip" class="text-xs font-bold text-sky-700 underline">다른 여행의 장소 가져오기</button></div>
+        <p class="text-[11px] text-slate-500">이동시간·비용은 직선거리 기준 추정치입니다. 영업시간·평점·예약은 원본 사이트에서 확인하세요.</p>
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
           <div class="sm:col-span-2 relative">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
@@ -426,10 +437,10 @@
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-xs font-bold text-slate-700">지도 표시:</span>
           <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
-            <input type="checkbox" id="mapShowRadius" checked class="rounded text-slate-900" /> <span id="mapRadiusLabel">이동 10분 도달 반경</span>
+            <input type="checkbox" id="mapShowRadius" checked class="rounded text-slate-900" /> <span id="mapRadiusLabel">이동 10분 추정 반경</span>
           </label>
           <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
-            <input type="checkbox" id="mapShowRoute" checked class="rounded text-slate-900" /> 선택 일차 동선 연결
+            <input type="checkbox" id="mapShowRoute" checked class="rounded text-slate-900" /> 선택 일차 직선 동선 (참고용)
           </label>
           <select id="mapDaySelect" class="text-xs bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1 text-slate-700"></select>
         </div>
@@ -598,7 +609,7 @@
         <!-- Flight Specific Fields (Outbound / Inbound / Round-Trip Auto-Lookup) -->
         <div id="flightFieldsSection" class="hidden space-y-3 p-3 rounded-xl bg-sky-50/80 border border-sky-200">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-bold text-sky-900">✈ 항공편 편명·날짜 자동 연동</span>
+            <span class="text-xs font-bold text-sky-900">✈ 항공편 정보 입력 및 확인</span>
             <div class="inline-flex items-center bg-white p-0.5 rounded-lg border border-sky-200 text-[11px] font-bold">
               <button type="button" data-flight-dir="outbound" class="flight-dir-btn px-2 py-1 rounded-md bg-sky-600 text-white transition">🛫 출국</button>
               <button type="button" data-flight-dir="inbound" class="flight-dir-btn px-2 py-1 rounded-md text-slate-600 hover:text-sky-700 transition">🛬 입국·귀국</button>
@@ -606,6 +617,7 @@
             </div>
           </div>
 
+          <p class="text-[11px] text-amber-800 bg-amber-50 rounded-lg p-2">항공편은 실시간 조회하지 않습니다. 예약 확인서의 공항·출발/도착시간·터미널을 입력해 주세요. 편명은 확인 링크를 생성할 뿐 예약 완료를 의미하지 않습니다.</p>
           <!-- Primary Leg (Outbound or Inbound) -->
           <div class="space-y-2 bg-white/80 rounded-xl p-2.5 border border-sky-200/80">
             <div class="text-[11px] font-bold text-sky-800" id="primaryFlightLegLabel">🛫 출국 항공편 (1일차 자동 배치)</div>
@@ -619,7 +631,7 @@
                 <input type="date" id="schedFlightDate" class="w-full text-xs border border-sky-200 rounded-lg px-1.5 py-1.5 bg-white" />
               </div>
               <div class="col-span-3">
-                <button type="button" id="lookupFlightBtn" class="w-full py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition">자동 연동</button>
+                <button type="button" id="lookupFlightBtn" class="w-full py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition">편명 확인</button>
               </div>
             </div>
             <div class="grid grid-cols-3 gap-1.5">
@@ -629,11 +641,11 @@
               </div>
               <div>
                 <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">출발 → 도착 공항</label>
-                <input type="text" id="schedFlightRoute" placeholder="인천(ICN) → 후쿠오카(FUK)" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white" />
+                <input type="text" id="schedFlightRoute" placeholder="예: 청주(CJJ) → 후쿠오카(FUK)" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white" />
               </div>
               <div>
                 <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">터미널 · PNR</label>
-                <input type="text" id="schedFlightTerminal" placeholder="인천 T2 · 국제선" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white" />
+                <input type="text" id="schedFlightTerminal" placeholder="예약 확인서의 터미널" class="w-full text-xs border border-sky-200 rounded-lg px-2 py-1.5 bg-white" />
               </div>
             </div>
             <div id="flightLiveCheckWrap" class="hidden text-[11px] flex items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5">
@@ -741,6 +753,7 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">예약 상태</label>
             <select id="schedBookingStatus" class="w-full text-xs border border-stone-200 rounded-xl px-2.5 py-2 bg-stone-50">
+              <option value="확인 필요">확인 필요</option>
               <option value="예약필요">예약필요</option>
               <option value="예약완료">예약완료</option>
               <option value="현장대기">현장대기</option>
@@ -791,6 +804,7 @@
             <select id="restArea" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
               <option value="하카타 도보권">하카타 도보권</option>
               <option value="텐진·다이묘">텐진·다이묘</option>
+              <option value="기타 권역">기타 권역</option>
             </select>
           </div>
           <div>
@@ -803,6 +817,8 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">예약 가능 여부</label>
             <select id="restBookable" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="확인 필요">확인 필요</option>
+              <option value="숙박 예약">숙박 예약</option>
               <option value="온라인 예약 가능">온라인 예약 가능</option>
               <option value="사전예약 권장">사전예약 권장</option>
               <option value="현장대기(예약불가)">현장대기(예약불가)</option>
@@ -812,6 +828,8 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">예약 진행 상태</label>
             <select id="restBookingStatus" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50">
+              <option value="확인 필요">확인 필요</option>
+              <option value="미예약">미예약</option>
               <option value="예약필요">예약필요</option>
               <option value="예약완료">예약완료</option>
               <option value="현장대기">현장대기</option>
@@ -825,10 +843,21 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">온라인 예약 / 정보 링크 (URL)</label>
-          <input type="url" id="restBookingUrl" placeholder="https://..." class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+          <label class="block text-xs font-semibold text-slate-700 mb-1">예약 / 기존 정보 링크 (URL)</label>
+          <input type="url" id="restBookingUrl" placeholder="예약 또는 기존 정보 링크" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="text-xs font-semibold text-slate-700">구글지도 링크<input type="url" id="restMapsUrl" placeholder="https://maps..." class="mt-1 w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></label>
+          <label class="text-xs font-semibold text-slate-700">실제 예약 사이트<input type="url" id="restReservationUrl" placeholder="예약 사이트 URL" class="mt-1 w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></label>
+          <label class="text-xs font-semibold text-slate-700">구글 평점<input id="restGoogleRating" placeholder="예: 4.5 (200)" class="mt-1 w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></label>
+          <label class="text-xs font-semibold text-slate-700">타베로그 평점<input id="restTabelogRating" placeholder="예: 3.65" class="mt-1 w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></label>
+          <label class="text-xs font-semibold text-slate-700">정보 확인일<input type="date" id="restVerifiedDate" class="mt-1 w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></label>
+          <label class="text-xs font-semibold text-slate-700">개인 별점 (0~5)<input type="number" min="0" max="5" step="0.5" id="restPersonalRating" class="mt-1 w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></label>
+          <label class="text-xs font-semibold text-slate-700">휴무일 / 브레이크타임<input id="restClosedInfo" class="mt-1 w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></label>
+          <label class="text-xs font-semibold text-slate-700">무제한 정보<select id="restUnlimited" class="mt-1 w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"><option value="">확인 필요</option><option>음식 무제한</option><option>주류 무제한</option><option>음식·주류 무제한</option><option>무제한 없음</option></select></label>
+          <label class="text-xs flex gap-2 items-center text-slate-700"><input type="checkbox" id="restVisited">방문 완료</label>
+        </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">주류 선택지 (사케·생맥주·하이볼·와인 등)</label>
           <input type="text" id="restDrinks" placeholder="예: 규슈 지역 사케, 생맥주, 하이볼" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
@@ -845,11 +874,11 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">위도 (Latitude)</label>
-            <input type="number" step="0.0001" id="restLat" value="33.5900" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+            <input type="number" step="0.0001" id="restLat" placeholder="미확인 시 비워두기" min="-90" max="90" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">경도 (Longitude)</label>
-            <input type="number" step="0.0001" id="restLng" value="130.4200" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
+            <input type="number" step="0.0001" id="restLng" placeholder="미확인 시 비워두기" min="-180" max="180" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50" />
           </div>
         </div>
 
@@ -1045,9 +1074,27 @@
         </label>
       </div>
       <div class="pt-2 border-t border-stone-100">
+        <div class="space-y-2 pb-3"><label class="block text-xs font-semibold text-slate-700">자동 복구 백업</label><select id="recoverySnapshotSelect" class="w-full border border-stone-200 rounded-xl px-3 py-2 text-xs"></select><div class="grid grid-cols-2 gap-2"><button type="button" id="restoreSnapshotBtn" class="py-2 rounded-xl text-xs font-bold bg-sky-100 text-sky-900">선택 백업 복원</button><button type="button" id="downloadSnapshotBtn" class="py-2 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-900">선택 백업 다운로드</button></div><p id="recoveryStatus" class="text-[11px] text-slate-500"></p></div>
         <button type="button" id="resetDefaultBtn" class="w-full py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">
-          초기 데이터로 복원
+          기본 여행 누락분 복원
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: In-Page Confirm / Prompt Dialog (KakaoTalk & iframe safe) -->
+  <div id="inPageDialogModal" class="fixed inset-0 z-[60] hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-stone-200 space-y-4">
+      <div class="space-y-1.5">
+        <h3 id="inPageDialogTitle" class="text-sm font-bold text-slate-900">확인</h3>
+        <p id="inPageDialogMsg" class="text-xs text-slate-600 leading-relaxed whitespace-pre-line"></p>
+      </div>
+      <div id="inPageDialogInputWrap" class="hidden">
+        <input type="text" id="inPageDialogInput" class="w-full text-xs border border-stone-300 rounded-xl px-3 py-2 bg-stone-50 focus:outline-none focus:ring-2 focus:ring-slate-400" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="inPageDialogCancelBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">취소</button>
+        <button type="button" id="inPageDialogOkBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">확인</button>
       </div>
     </div>
   </div>
@@ -3108,10 +3155,508 @@
     let cloudConnected = false;
     let isGuestShareMode = false;
     let guestShareKey = null;
+    // v2: applied changes are merged by stable item ID, not by replacing other clients' whole state.
+    const SYNC_KEY = STORAGE_KEY + '_sync_v2';
+    const BACKUP_KEY = STORAGE_KEY + '_recovery_v2';
+    const PRIVATE_UI_KEYS = ['activeTab', 'activeDayId', 'partyFilter', 'compareIds', 'transportMode'];
+    const LEGACY_PUBLIC_IDS = new Set(['trp_fukuoka2027_k8m2x9q4','trp_fukuoka2nd_p5n7v3w9']);
+    const cloneJson = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+    const eqJson = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+    const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,180}$/.test(id) && !['__proto__','constructor','prototype'].includes(id);
+    const validCoords = p => !!p && typeof p.lat === 'number' && typeof p.lng === 'number' &&
+      Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180;
+    const cleanUrl = value => {
+      try { const u = new URL(String(value)); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (_) { return ''; }
+    };
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+    // Sanitize generated UI markup, retaining app controls, text and safe external links.
+    function sanitizeMarkup(markup) {
+      const t = document.createElement('template');
+      t.innerHTML = String(markup ?? '');
+      const blocked = 'script,iframe,object,embed,base,meta,link,style,svg,math,video,audio,source,form';
+      t.content.querySelectorAll(blocked).forEach(el => el.remove());
+      t.content.querySelectorAll('*').forEach(el => {
+        [...el.attributes].forEach(a => {
+          const n = a.name.toLowerCase();
+          if (n.startsWith('on') || ['srcdoc','srcset','formaction','action','autofocus','ping','xlink:href'].includes(n)) el.removeAttribute(a.name);
+          else if (['href','src','poster'].includes(n) && !cleanUrl(a.value) && !a.value.startsWith('#')) el.removeAttribute(a.name);
+          else if (n === 'style' && /url\s*\(|expression\s*\(|@import/i.test(a.value)) el.removeAttribute(a.name);
+        });
+        if (el.tagName === 'A' && el.target === '_blank') el.rel = 'noopener noreferrer';
+      });
+      return t.innerHTML;
+    }
+    Object.defineProperty(Element.prototype, 'safeInnerHTML', {
+      configurable: true, set(value) { this.innerHTML = sanitizeMarkup(value); }
+    });
+    function storageRead(key, fallback) {
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (_) { return fallback; }
+    }
+    let syncMeta = storageRead(SYNC_KEY, { known:{}, queue:{} });
+    if (!syncMeta || typeof syncMeta !== 'object') syncMeta = {known:{},queue:{}};
+    syncMeta.known = syncMeta.known || {};
+    syncMeta.queue = syncMeta.queue || {};
+    let shadowTrips = new Map();
+    let writeBusy = false;
+    let syncError = '';
+    let guestReady = false;
+    let lastLocalSaveFailed = false;
+    let cloudSaveTimer = null;
     let cloudUnsubscribe = null;
     let isApplyingRemote = false;
-    let cloudSaveTimer = null;
-    let pendingCloudTrips = new Set();
+    let lastAdminSnapshotReady = false;
+    let backupWarning = '';
+    let remoteDeferred = null;
+    let invalidArchiveProtected = false;
+
+    function saveSyncMeta() {
+      if (isGuestShareMode) return true;
+      try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncMeta)); return true; }
+      catch (_) { syncError = '동기화 대기열을 브라우저에 저장하지 못했습니다. JSON 백업을 내려받으세요.'; return false; }
+    }
+    function backupArchive(reason, source = archive) {
+      if (isGuestShareMode) return true;
+      try {
+        const current = storageRead(BACKUP_KEY, []);
+        const snapshots = Array.isArray(current) ? current : [];
+        const next = [{id:generateShareKey('bk'), at:new Date().toISOString(), reason, archive:cloneJson(source)}, ...snapshots].slice(0, 3);
+        localStorage.setItem(BACKUP_KEY, JSON.stringify(next));
+        return true;
+      } catch (_) {
+        showToast('자동 백업 공간이 부족합니다. 먼저 JSON 백업을 내려받고 다시 시도하세요.');
+        return false;
+      }
+    }
+    function downloadArchive(data, filename) {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
+      const a = document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+    function updateRecoveryMenu() {
+      const sel=document.getElementById('recoverySnapshotSelect');
+      if(!sel) return;
+      const list=storageRead(BACKUP_KEY,[]);
+      sel.safeInnerHTML = '<option value="">자동 백업 선택</option>' + (Array.isArray(list)?list:[]).map(b =>
+        '<option value="'+esc(b.id)+'">'+esc(new Date(b.at).toLocaleString('ko-KR')+' · '+b.reason)+'</option>').join('');
+      const msg=document.getElementById('recoveryStatus');
+      if(msg) msg.textContent=lastLocalSaveFailed?'저장 실패 상태: JSON 백업을 다운로드하세요.':(backupWarning || '자동 백업은 이 브라우저에 최근 3개까지 보관됩니다.');
+    }
+
+    function isKeyedArray(a,b) {
+      return Array.isArray(a)&&Array.isArray(b)&&(a.length+b.length)>0 &&
+        a.concat(b).every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&validId(x.id)) &&
+        new Set(a.map(x=>x.id)).size===a.length && new Set(b.map(x=>x.id)).size===b.length;
+    }
+    function plainObj(x) { return x!==null && typeof x==='object' && !Array.isArray(x); }
+    function allowedKey(k) { return typeof k==='string' && !['__proto__','prototype','constructor'].includes(k); }
+    function diffFields(before, after, path=[], out=[]) {
+      if(eqJson(before,after)) return out;
+      if(isKeyedArray(before,after)) {
+        const old=new Map(before.map(x=>[x.id,x])), now=new Map(after.map(x=>[x.id,x]));
+        before.forEach(x=>{if(!now.has(x.id)) out.push({path:[...path,{id:x.id}],remove:true,old:cloneJson(x)});});
+        after.forEach((x,i)=>{
+          if(!old.has(x.id)) out.push({path:[...path,{id:x.id}],value:cloneJson(x),index:i});
+          else diffFields(old.get(x.id),x,[...path,{id:x.id}],out);
+        });
+      } else if(plainObj(before)&&plainObj(after)) {
+        new Set([...Object.keys(before),...Object.keys(after)]).forEach(k=>{
+          if(!allowedKey(k)) return;
+          if(!Object.prototype.hasOwnProperty.call(after,k)) out.push({path:[...path,k],remove:true,old:cloneJson(before[k])});
+          else if(!Object.prototype.hasOwnProperty.call(before,k)) out.push({path:[...path,k],value:cloneJson(after[k])});
+          else diffFields(before[k],after[k],[...path,k],out);
+        });
+      } else out.push({path,value:cloneJson(after),old:cloneJson(before)});
+      return out;
+    }
+    function applyFields(source, ops) {
+      let output=cloneJson(source);
+      let conflicts=0;
+      for(const op of ops) {
+        if(!op || !Array.isArray(op.path)) continue;
+        if(!op.path.length) { output=cloneJson(op.value); continue; }
+        let container=output, skip=false;
+        for(let i=0;i<op.path.length-1;i++){
+          const k=op.path[i], next=op.path[i+1];
+          if(typeof k==='object' && validId(k.id)) {
+            if(!Array.isArray(container)){skip=true;break;}
+            const found=container.find(x=>x && x.id===k.id);
+            if(!found){skip=true;conflicts++;break;} // a concurrent delete is not resurrected by a nested edit
+            container=found;
+          } else if(allowedKey(k) && container && typeof container==='object') {
+            if(!Object.prototype.hasOwnProperty.call(container,k)) container[k]=typeof next==='object'?[]:{};
+            container=container[k];
+          } else {skip=true;break;}
+        }
+        if(skip||!container||typeof container!=='object') continue;
+        const key=op.path[op.path.length-1];
+        if(typeof key==='object'&&validId(key.id)&&Array.isArray(container)){
+          const at=container.findIndex(x=>x&&x.id===key.id);
+          if(op.remove) {
+            if(at>=0) {
+              if(op.path[0]==='data'&&op.path[1]==='days'&&op.old&&!eqJson(container[at],op.old)){
+                const parked=output.data.archivedDays ||= [];
+                const ix=parked.findIndex(x=>x.id===container[at].id);
+                if(ix>=0)parked[ix]=cloneJson(container[at]);else parked.push(cloneJson(container[at]));
+                conflicts++;
+              }
+              container.splice(at,1);
+            }
+          }
+          else if(at<0) container.splice(Math.max(0,Math.min(container.length,op.index??container.length)),0,cloneJson(op.value));
+          else if(!eqJson(container[at],op.value)) {conflicts++; /* preserve the already-existing item */ }
+        } else if(allowedKey(key)) {
+          if(Object.prototype.hasOwnProperty.call(op,'old') && !eqJson(container[key],op.old) && !eqJson(container[key],op.value)) conflicts++;
+          if(op.remove) delete container[key];
+          else if(Array.isArray(op.old)&&Array.isArray(op.value)&&Array.isArray(container[key])&&
+              op.old.concat(op.value,container[key]).every(x=>typeof x==='string')){
+            const removed=new Set(op.old.filter(x=>!op.value.includes(x)));
+            container[key]=[...new Set([...container[key].filter(x=>!removed.has(x)),...op.value.filter(x=>!op.old.includes(x))])];
+          }else container[key]=cloneJson(op.value);
+        }
+      }
+      return {value:output, conflicts};
+    }
+    function cloudProjection(t) {
+      const o=cloneJson(t);
+      delete o.cloudKey; delete o.updatedAt; delete o.lastWriteSession; delete o.localOnly;
+      PRIVATE_UI_KEYS.forEach(k=>{if(o.data)delete o.data[k];});
+      return o;
+    }
+    function setShadow() {
+      shadowTrips=new Map(archive.trips.map(t=>[t.id,cloudProjection(t)]));
+    }
+    function trackChanges() {
+      for(const t of archive.trips) {
+        const next=cloudProjection(t), prev=shadowTrips.get(t.id);
+        if(prev) {
+          const ops=diffFields(prev,next);
+          if(ops.length) (syncMeta.queue[t.id] ||= []).push(...ops);
+        } else {
+          // New trip: enough local information exists to create it if the document is absent.
+          syncMeta.queue[t.id] ||= [];
+        }
+        shadowTrips.set(t.id,next);
+      }
+      for(const id of shadowTrips.keys()) if(!archive.trips.some(t=>t.id===id)) shadowTrips.delete(id);
+      saveSyncMeta();
+    }
+    function localUiMerge(remote, local) {
+      if(local?.data) PRIVATE_UI_KEYS.forEach(k=>{if(local.data[k]!==undefined)remote.data[k]=cloneJson(local.data[k]);});
+      return remote;
+    }
+    function getCloudKey(t) { return validId(t.cloudKey)?t.cloudKey:t.id; }
+    function shouldForcePrivate(t) { return false; }
+    function cloudDocToTrip(doc) {
+      const d=doc.data();
+      if(!d?.data || !validId(doc.id)) return null;
+      const t={...cloneJson(d),id:validId(d.id)?d.id:doc.id,cloudKey:doc.id};
+      delete t.updatedAt; delete t.lastWriteSession;
+      if(!validTrip(t)) return null;
+      normalizeTrip(t);
+      return t;
+    }
+    function validTrip(t) {
+      return !!t && validId(t.id) && typeof t.name==='string' && !!t.data &&
+        Array.isArray(t.data.days) && t.data.days.length>0 && t.data.days.every(d=>validId(d.id)&&Array.isArray(d.items)&&d.items.every(i=>validId(i.id)&&typeof i.time==='string')) &&
+        Array.isArray(t.data.restaurants) && t.data.restaurants.every(r=>validId(r.id)&&typeof r.name==='string') &&
+        Array.isArray(t.data.checklist) && validCoords(t.data.hotel);
+    }
+    function validArchive(a) {
+      return !!a && Array.isArray(a.trips) && a.trips.length>0 && a.trips.every(validTrip) &&
+        new Set(a.trips.map(t=>t.id)).size===a.trips.length;
+    }
+    function normalizeTrip(t) {
+      const d=t.data;
+      if(!validId(t.cloudKey)) t.cloudKey=t.id;
+      if(t.shareEnabled===undefined) t.shareEnabled=true;
+      d.activeTab ||= 'timetable'; d.partyFilter ||= 'all'; d.transportMode ||= 'auto';
+      d.compareIds=Array.isArray(d.compareIds)?d.compareIds:[];
+      d.archivedDays=Array.isArray(d.archivedDays)?d.archivedDays:[];
+      d.archivedPlaces=Array.isArray(d.archivedPlaces)?d.archivedPlaces:[];
+      d.deletedRestaurantIds=Array.isArray(d.deletedRestaurantIds)?d.deletedRestaurantIds:[];
+      d.jpyRate=Number.isFinite(d.jpyRate)?d.jpyRate:920;
+            d.restaurants.forEach(r=>{
+        if(!Array.isArray(r.partySizes))r.partySizes=['1','2','4'];
+        if(!Array.isArray(r.savedLists))r.savedLists=[];
+        if(!Number.isFinite(r.costJpy))r.costJpy=0;
+        if(!validCoords(r)){r.lat=null;r.lng=null;r.locationUnverified=true;}
+        // Keep legacy original URL in bookingUrl, and distinguish it from a confirmed booking link.
+        if(!r.mapsUrl && isGoogleMapsLink(r.bookingUrl||''))r.mapsUrl=cleanUrl(r.bookingUrl);
+        if(!r.reservationUrl && r.bookingUrl && !isGoogleMapsLink(r.bookingUrl))r.reservationUrl=cleanUrl(r.bookingUrl);
+      });
+      syncTripDaysFromDates(t);
+      mergeSyncedGoogleMapsPlaces(t);
+      return t;
+    }
+    function showInPageConfirm(message, title = '확인') {
+      return new Promise(resolve => {
+        const modal = document.getElementById('inPageDialogModal');
+        const titleEl = document.getElementById('inPageDialogTitle');
+        const msgEl = document.getElementById('inPageDialogMsg');
+        const inputWrap = document.getElementById('inPageDialogInputWrap');
+        const okBtn = document.getElementById('inPageDialogOkBtn');
+        const cancelBtn = document.getElementById('inPageDialogCancelBtn');
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        inputWrap.classList.add('hidden');
+        modal.classList.remove('hidden');
+        const cleanup = result => {
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          modal.classList.add('hidden');
+          setTimeout(resumeDeferredCloud, 0);
+          resolve(result);
+        };
+        const onOk = () => cleanup(true);
+        const onCancel = () => cleanup(false);
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+      });
+    }
+    function showInPagePrompt(message, defaultValue = '', title = '입력') {
+      return new Promise(resolve => {
+        const modal = document.getElementById('inPageDialogModal');
+        const titleEl = document.getElementById('inPageDialogTitle');
+        const msgEl = document.getElementById('inPageDialogMsg');
+        const inputWrap = document.getElementById('inPageDialogInputWrap');
+        const inputEl = document.getElementById('inPageDialogInput');
+        const okBtn = document.getElementById('inPageDialogOkBtn');
+        const cancelBtn = document.getElementById('inPageDialogCancelBtn');
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        inputEl.value = defaultValue == null ? '' : String(defaultValue);
+        inputWrap.classList.remove('hidden');
+        modal.classList.remove('hidden');
+        setTimeout(() => { inputEl.focus(); inputEl.select(); }, 30);
+        const cleanup = result => {
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          inputEl.removeEventListener('keydown', onKey);
+          modal.classList.add('hidden');
+          setTimeout(resumeDeferredCloud, 0);
+          resolve(result);
+        };
+        const onOk = () => cleanup(inputEl.value);
+        const onCancel = () => cleanup(null);
+        const onKey = ev => { if (ev.key === 'Enter') { ev.preventDefault(); onOk(); } else if (ev.key === 'Escape') { ev.preventDefault(); onCancel(); } };
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+        inputEl.addEventListener('keydown', onKey);
+      });
+    }
+    async function backupAndMergeImport(parsed, reason) {
+      if(!validArchive(parsed)) {showToast('백업 형식 또는 일정·숙소 데이터가 올바르지 않습니다. 원본은 유지됩니다.');return false;}
+      if(!(await showInPageConfirm('동일한 여행 ID는 백업 내용으로 복원하고, 나머지 여행은 그대로 유지합니다. 먼저 자동 백업을 저장합니다. 계속할까요?', '백업 복원 확인')))return false;
+      if(!backupArchive(reason))return false;
+      const copies=parsed.trips.map(t=>normalizeTrip(cloneJson(t)));
+      copies.forEach(t=>{
+        const i=archive.trips.findIndex(x=>x.id===t.id);
+        if(i>=0){t.cloudKey=getCloudKey(archive.trips[i]);archive.trips[i]=t;} else archive.trips.push(t);
+      });
+      archive.activeTripId=archive.trips.some(t=>t.id===parsed.activeTripId)?parsed.activeTripId:archive.trips[0].id;
+      closeModal('dataModal');renderAll();showToast('백업을 복원했습니다. 다른 여행은 그대로 유지됩니다.');
+      return true;
+    }
+    async function restoreDefaultsSafely() {
+      if(!(await showInPageConfirm('누락된 기본 여행만 다시 추가합니다. 현재 여행과 변경된 데이터는 삭제하지 않습니다. 계속할까요?', '기본 여행 복원')))return;
+      if(!backupArchive('기본 여행 복원 전'))return;
+      const base=createDefaultArchive();
+      base.trips.forEach(t=>{if(!archive.trips.some(x=>x.id===t.id))archive.trips.push(normalizeTrip(t));});
+      closeModal('dataModal');renderAll();showToast('기본 여행을 복원했습니다. 기존 여행은 유지됩니다.');
+    }
+    function updateSyncStatusText() {
+      const el=document.getElementById('cloudSyncDetail'), tripEl=document.getElementById('tripSyncStatus');
+      if(!el&&!tripEl)return;
+      const count=Object.values(syncMeta.queue).filter(x=>Array.isArray(x)&&x.length>0).length;
+      const message=lastLocalSaveFailed?'로컬 저장 실패 · JSON 백업 필요':syncError ||
+        (isGuestShareMode?'동행자 편집 · '+(guestReady?'서버 연결됨':'연결 대기'):
+         cloudConnected?(count||writeBusy?'변경사항 동기화 대기 · '+count+'건':'클라우드 연결 · 변경사항 저장됨'):
+         '로컬 저장 · 로그인 후 동기화');
+      if(el)el.textContent=message;
+      if(tripEl)tripEl.textContent=message;
+    }
+    function recordChangesAndSave(skipCloud=false) {
+      if(!isApplyingRemote && !skipCloud) trackChanges();
+      if(!isGuestShareMode && !invalidArchiveProtected) {
+        try {localStorage.setItem(STORAGE_KEY,JSON.stringify(archive));lastLocalSaveFailed=false;}
+        catch (_) {lastLocalSaveFailed=true;showToast('브라우저 저장공간 부족 또는 차단: JSON 백업을 내려받으세요.');}
+      }
+      if(!skipCloud&&!isApplyingRemote) scheduleCloudPush();
+      updateSyncStatusText();
+    }
+    function scheduleCloudPush() {
+      if(!fbDb || isApplyingRemote || invalidArchiveProtected || (isGuestShareMode?!guestReady:(!cloudConnected||!lastAdminSnapshotReady))) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer=setTimeout(flushCloudChanges,250);
+    }
+    async function flushCloudChanges() {
+      if(writeBusy || !fbDb || (isGuestShareMode?!guestReady:!cloudConnected))return;
+      writeBusy=true;updateSyncStatusText();
+      try {
+        for(const t of [...archive.trips]) {
+          const key=getCloudKey(t);
+          let ops=syncMeta.queue[t.id];
+          const known=syncMeta.known[t.id]===key;
+          if(isGuestShareMode && !ops?.length)continue;
+          if(!isGuestShareMode && known && !ops?.length)continue;
+          const batch=(ops||[]).slice();
+          const localCopy=cloneJson(t);
+          const ref=fbDb.collection('trips').doc(key);
+          let conflictCount=0;
+          await fbDb.runTransaction(async tx=>{
+            const doc=await tx.get(ref);
+            if(!doc.exists) {
+              if(isGuestShareMode || known)throw new Error('공유 또는 원본 문서가 삭제되었습니다. 로컬 백업은 유지됩니다.');
+              tx.set(ref,serializeTripForCloud(localCopy));return;
+            }
+            const current=doc.data();
+            if(isGuestShareMode && current.shareEnabled!==true)throw new Error('공유가 꺼졌습니다.');
+            const projected={...cloneJson(current),id:localCopy.id};
+            delete projected.updatedAt;delete projected.lastWriteSession;
+            const allowed=isGuestShareMode?batch.filter(op=>op.path[0]==='data'):batch;
+            const result=applyFields(projected,allowed); conflictCount=result.conflicts;
+            const merged=result.value;
+            if(shouldForcePrivate(localCopy))merged.shareEnabled=false;
+            if(isGuestShareMode)tx.update(ref,{data:merged.data,updatedAt:Date.now(),lastWriteSession:CLIENT_SESSION_ID});
+            else tx.set(ref,{...current,...merged,updatedAt:Date.now(),lastWriteSession:CLIENT_SESSION_ID});
+          });
+          syncMeta.known[t.id]=key;
+          if(batch.length) syncMeta.queue[t.id]=(syncMeta.queue[t.id]||[]).slice(batch.length);
+          if(conflictCount) showToast('같은 항목의 동시 수정이 감지되었습니다. 최신 변경을 확인해 주세요.');
+          syncError='';
+          saveSyncMeta();
+        }
+      } catch(e) {
+        syncError='클라우드 저장 대기 · 연결/권한 확인 필요';
+        showToast(e?.message==='공유가 꺼졌습니다.'?'공유가 종료되었습니다.':'클라우드 저장에 실패했습니다. 변경 내용을 보존하고 재시도합니다.');
+      } finally {
+        writeBusy=false;
+        resumeDeferredCloud();
+        updateSyncStatusText();
+        if(!syncError && Object.values(syncMeta.queue).some(a=>a.length))scheduleCloudPush();
+      }
+    }
+    function receiveCloudTrips(docs, guest=false) {
+      // Do not replace live objects while a transaction is committing.
+      if(writeBusy||editModalIsOpen()){remoteDeferred={docs,guest};return;}
+      // Apply queued local edits on top of remote values; unrelated local travel remains.
+      if(!guest) trackChanges();
+      const old=archive.trips;
+      const remote=docs.map(cloudDocToTrip).filter(Boolean);
+      if(docs.length!==remote.length){syncError='일부 서버 여행 형식을 확인하지 못했습니다. 로컬 복사본을 유지합니다.';return;}
+      const receivedIds=new Set(remote.map(t=>t.id));
+      if(guest && !remote.length)return;
+      const next=remote.map(t=>{
+        const local=old.find(x=>x.id===t.id);
+        const key=t.cloudKey;
+        const rawDoc=docs.find(d=>d.id===key)?.data();
+        const rawWasPublic=rawDoc?.shareEnabled===true && shouldForcePrivate(t);
+        const queue=syncMeta.queue[t.id]||[];
+        const merged=applyFields(t,queue).value;
+        merged.cloudKey=key;
+        syncMeta.known[t.id]=key;
+        if(rawWasPublic && !guest) {
+          merged.shareEnabled=false;
+          (syncMeta.queue[t.id] ||= []).push({path:['shareEnabled'],value:false,old:true});
+        }
+        return normalizeTrip(localUiMerge(merged,local));
+      });
+      // Preserve local-only data; don't automatically recreate remotely deleted known documents.
+      if(!guest) old.filter(t=>!receivedIds.has(t.id)).forEach(t=>{
+        if(syncMeta.known[t.id]===getCloudKey(t)){
+          if(!backupArchive('클라우드에서 삭제된 여행 보존')) {next.push(t);return;}
+          if(syncMeta.queue[t.id]?.length) {
+            const preserved=cloneJson(t);preserved.id=generateShareKey('trp');preserved.cloudKey=generateShareKey('share');preserved.shareEnabled=false;
+            preserved.name += ' (로컬 복구)';next.push(preserved);
+          }
+          delete syncMeta.queue[t.id];
+          return;
+        }
+        next.push(t);
+      });
+      if(!next.length) return; // maintain a valid local archive; no re-seeding on empty cache
+      if(!guest && !eqJson(old.map(cloudProjection),next.map(cloudProjection)) &&
+         old.some(t=>receivedIds.has(t.id)&&!syncMeta.queue[t.id]?.length)) {
+        // One checkpoint protects local data when first opening an already-populated cloud account.
+        if(!lastAdminSnapshotReady) backupArchive('클라우드 연결 전 로컬 여행');
+      }
+      isApplyingRemote=true;
+      archive.trips=next.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+      if(!archive.trips.some(t=>t.id===archive.activeTripId))archive.activeTripId=archive.trips[0].id;
+      state=getActiveTrip().data;setShadow();saveSyncMeta();
+      renderAll(true);isApplyingRemote=false;
+    }
+    function startAdminCloudSync() {
+      if(!fbDb)return;
+      if(cloudUnsubscribe)cloudUnsubscribe();
+      lastAdminSnapshotReady=false;
+      cloudUnsubscribe=fbDb.collection('trips').onSnapshot({includeMetadataChanges:true},snap=>{
+        if(snap.metadata?.fromCache || snap.metadata?.hasPendingWrites)return;
+        cloudConnected=true;syncError='';
+        const docs=[];snap.forEach(doc=>docs.push(doc));
+        receiveCloudTrips(docs,false);
+        if(!remoteDeferred)lastAdminSnapshotReady=true;updateCloudUiStatus();scheduleCloudPush();
+      },err=>{
+        cloudConnected=false;syncError='클라우드 접근 실패 · 관리자 및 Firestore 권한 확인';updateCloudUiStatus();updateSyncStatusText();
+      });
+    }
+    function startGuestShareSync(shareKey) {
+      isGuestShareMode=true;guestShareKey=shareKey;guestReady=false;
+      syncMeta={known:{},queue:{}};
+      document.getElementById('hubView').classList.add('hidden');
+      document.getElementById('tripManagerShell').classList.add('hidden');
+      document.getElementById('guestStatusView').classList.remove('hidden');
+      if(!validId(shareKey)) {showGuestBlocked('올바르지 않은 공유 링크입니다. 주최자에게 링크를 다시 확인해 주세요.');return;}
+      if(!initFirebaseSafe()||!fbDb){showGuestBlocked('클라우드 연결에 실패했습니다.');return;}
+      if(cloudUnsubscribe)cloudUnsubscribe();
+      cloudUnsubscribe=fbDb.collection('trips').doc(shareKey).onSnapshot({includeMetadataChanges:true},doc=>{
+        if(doc.metadata?.fromCache||doc.metadata?.hasPendingWrites)return;
+        if(!doc.exists||doc.data()?.shareEnabled!==true){guestReady=false;showGuestBlocked('공유가 종료되었거나 접근 권한이 없습니다.');return;}
+        const t=cloudDocToTrip(doc);if(!t){guestReady=false;showGuestBlocked('여행 데이터 형식이 올바르지 않습니다.');return;}
+        if(!guestReady) {
+          guestReady=true;syncMeta.known[t.id]=shareKey;openGuestTripObject(t);setShadow();
+        } else receiveCloudTrips([doc],true);
+        updateSyncStatusText();scheduleCloudPush();
+      },()=>{guestReady=false;showGuestBlocked('공유가 중단되었거나 접근 권한이 없습니다.');});
+    }
+    async function rotateShareKey(t) {
+      if(!cloudConnected||!cloudUser||!fbDb){showToast('먼저 관리자 로그인 및 클라우드 연결이 필요합니다.');return;}
+      if(writeBusy){showToast('저장 중입니다. 잠시 후 다시 시도하세요.');return;}
+      if(!(await showInPageConfirm('새 공유 링크를 만들고 기존 링크의 클라우드 문서를 교체합니다. 계속할까요?', '공유 링크 재발급')))return;
+      if(!backupArchive('공유 링크 재발급 전'))return;
+      const oldKey=getCloudKey(t),newKey=generateShareKey('share'),oldRef=fbDb.collection('trips').doc(oldKey),newRef=fbDb.collection('trips').doc(newKey);
+      const queued=(syncMeta.queue[t.id]||[]).slice();
+      writeBusy=true;
+      try {
+        await fbDb.runTransaction(async tx=>{
+          const oldDoc=await tx.get(oldRef),newDoc=await tx.get(newRef);
+          if(newDoc.exists)throw new Error('새 링크 충돌');
+          const remote=oldDoc.exists?applyFields(oldDoc.data(),queued).value:serializeTripForCloud(t);
+          tx.set(newRef,{...remote,id:t.id,shareEnabled:true,updatedAt:Date.now(),lastWriteSession:CLIENT_SESSION_ID});
+          if(oldDoc.exists)tx.delete(oldRef);
+        });
+        t.cloudKey=newKey;t.shareEnabled=true;syncMeta.known[t.id]=newKey;
+        syncMeta.queue[t.id]=(syncMeta.queue[t.id]||[]).slice(queued.length);setShadow();saveSyncMeta();
+        remoteDeferred=null;
+        renderAll(true);const copied=await copyTextSafe(getTripShareUrl(t));showToast(copied?'새 공유 링크를 복사했습니다. 기존 링크는 삭제했습니다.':'새 링크를 발급했습니다. 공유 링크 버튼에서 복사하세요.');
+      } catch(e){showToast('공유 링크 재발급 실패: 기존 링크와 데이터는 유지됩니다. Firebase 권한을 확인하세요.');}
+      finally{
+        writeBusy=false;
+        resumeDeferredCloud();
+        scheduleCloudPush();
+      }
+    }
+    async function deleteCloudTripConfirmed(t) {
+      if(isGuestShareMode)return false;
+      if(!cloudConnected||!fbDb){
+        if(syncMeta.known[t.id]){showToast('클라우드 저장 여행은 관리자 연결 상태에서 삭제해 주세요.');return false;}
+        return true;
+      }
+      try {await fbDb.collection('trips').doc(getCloudKey(t)).delete();return true;}
+      catch(_){showToast('클라우드 삭제에 실패했습니다. 여행을 유지합니다.');return false;}
+    }
+
 
     function generateShareKey(prefix = 'trp') {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -3137,7 +3682,7 @@
     }
 
     function getTripShareUrl(trip) {
-      return `${getCleanBaseUrl()}#share=${encodeURIComponent(trip.id)}`;
+      return `${getCleanBaseUrl()}#share=${encodeURIComponent(getCloudKey(trip))}`;
     }
 
     function initFirebaseSafe() {
@@ -3171,203 +3716,39 @@
       if (cloudConnected && cloudUser) {
         if (badge) {
           badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
-          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> 클라우드 동기화 중 (${cloudUser.email || '관리자'})`;
+          badge.safeInnerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> 클라우드 동기화 중 (${cloudUser.email || '관리자'})`;
         }
         if (authBtn) {
           authBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 border border-stone-200 transition';
-          authBtn.innerHTML = `<i data-lucide="log-out" class="w-3.5 h-3.5"></i> 로그아웃`;
+          authBtn.safeInnerHTML = `<i data-lucide="log-out" class="w-3.5 h-3.5"></i> 로그아웃`;
         }
         if (notice) notice.classList.add('hidden');
         if (livePill) livePill.classList.remove('hidden');
       } else {
         if (badge) {
           badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200';
-          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> 로컬 모드`;
+          badge.safeInnerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> 로컬 모드`;
         }
         if (authBtn) {
           authBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition';
-          authBtn.innerHTML = `<i data-lucide="log-in" class="w-3.5 h-3.5"></i> 관리자 로그인`;
+          authBtn.safeInnerHTML = `<i data-lucide="log-in" class="w-3.5 h-3.5"></i> 관리자 로그인`;
         }
         if (notice) notice.classList.remove('hidden');
         if (noticeText && cloudUser && !cloudConnected) {
-          noticeText.innerHTML = `로그인된 계정(<b>${cloudUser.email}</b>)은 Firestore 관리자 권한이 없습니다. Firebase 보안 규칙에 관리자 이메일을 등록했는지 확인해 주세요.`;
+          noticeText.safeInnerHTML = `로그인된 계정(<b>${cloudUser.email}</b>)은 Firestore 관리자 권한이 없습니다. Firebase 보안 규칙에 관리자 이메일을 등록했는지 확인해 주세요.`;
         }
         if (livePill) livePill.classList.add('hidden');
       }
+      updateSyncStatusText();
       if (window.lucide) lucide.createIcons();
     }
 
     function serializeTripForCloud(t) {
-      return {
-        id: t.id,
-        name: t.name || '새 여행',
-        status: t.status || '예정',
-        startDate: t.startDate || '',
-        endDate: t.endDate || '',
-        dateRange: t.dateRange || '',
-        subtitle: t.subtitle || '',
-        description: t.description || '',
-        tags: Array.isArray(t.tags) ? t.tags : [],
-        shareEnabled: t.shareEnabled !== false,
-        createdAt: t.createdAt || Date.now(),
-        updatedAt: Date.now(),
-        lastWriteSession: CLIENT_SESSION_ID,
-        data: JSON.parse(JSON.stringify(t.data))
-      };
-    }
-
-    function scheduleCloudPush(tripId) {
-      if (!fbDb || isApplyingRemote) return;
-      if (!isGuestShareMode && !cloudConnected) return;
-      if (!tripId) return;
-      pendingCloudTrips.add(tripId);
-      clearTimeout(cloudSaveTimer);
-      cloudSaveTimer = setTimeout(() => {
-        const ids = Array.from(pendingCloudTrips);
-        pendingCloudTrips.clear();
-        ids.forEach(id => {
-          const t = archive.trips.find(x => x.id === id);
-          if (!t) return;
-          const payload = serializeTripForCloud(t);
-          if (isGuestShareMode) {
-            fbDb.collection('trips').doc(id).update({
-              data: payload.data,
-              updatedAt: payload.updatedAt,
-              lastWriteSession: CLIENT_SESSION_ID
-            }).catch(() => {
-              showToast('공유가 중단되었거나 저장 권한이 없습니다.');
-            });
-          } else {
-            fbDb.collection('trips').doc(id).set(payload).catch(() => {
-              showToast('클라우드 저장 중 오류가 발생했습니다.');
-            });
-          }
-        });
-      }, 350);
-    }
-
-    function deleteTripFromCloud(tripId) {
-      if (!fbDb || !cloudConnected || isGuestShareMode) return;
-      fbDb.collection('trips').doc(tripId).delete().catch(() => {
-        showToast('클라우드 삭제 중 오류가 발생했습니다.');
-      });
-    }
-
-    function startAdminCloudSync() {
-      if (!fbDb) return;
-      if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
-      cloudUnsubscribe = fbDb.collection('trips').onSnapshot(snap => {
-        cloudConnected = true;
-        if (snap.empty) {
-          const seedTrips = archive.trips.map(t => {
-            if (typeof t.shareEnabled === 'undefined') t.shareEnabled = true;
-            return t;
-          });
-          seedTrips.forEach(t => {
-            fbDb.collection('trips').doc(t.id).set(serializeTripForCloud(t)).catch(() => {});
-          });
-          updateCloudUiStatus();
-          return;
-        }
-        if (snap.metadata && snap.metadata.hasPendingWrites) {
-          updateCloudUiStatus();
-          return;
-        }
-        const remoteTrips = [];
-        snap.forEach(doc => {
-          const d = doc.data();
-          if (d && d.data) {
-            remoteTrips.push({
-              id: doc.id,
-              name: d.name || '여행',
-              status: d.status || '예정',
-              dateRange: d.dateRange || '',
-              subtitle: d.subtitle || '',
-              description: d.description || '',
-              tags: Array.isArray(d.tags) ? d.tags : [],
-              shareEnabled: d.shareEnabled !== false,
-              createdAt: d.createdAt || 0,
-              data: d.data
-            });
-          }
-        });
-        const mergedTripIds = [];
-        remoteTrips.forEach(t => {
-          syncTripDaysFromDates(t);
-          if (mergeSyncedGoogleMapsPlaces(t)) mergedTripIds.push(t.id);
-        });
-        remoteTrips.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        if (remoteTrips.length > 0) {
-          isApplyingRemote = true;
-          archive.trips = remoteTrips;
-          if (!archive.trips.some(t => t.id === archive.activeTripId)) {
-            archive.activeTripId = archive.trips[0].id;
-          }
-          state = getActiveTrip().data;
-          renderAll(true);
-          isApplyingRemote = false;
-          if (mergedTripIds.length > 0 && currentUser && fbDb) {
-            mergedTripIds.forEach(tid => scheduleCloudPush(tid));
-          }
-        }
-        updateCloudUiStatus();
-      }, err => {
-        cloudConnected = false;
-        updateCloudUiStatus();
-        if (err && err.code === 'permission-denied') {
-          showToast('관리자 권한이 없는 계정입니다. Firestore 보안 규칙을 확인해 주세요.');
-        }
-      });
-    }
-
-    function startGuestShareSync(shareKey) {
-      isGuestShareMode = true;
-      guestShareKey = shareKey;
-      document.getElementById('hubView').classList.add('hidden');
-      document.getElementById('tripManagerShell').classList.add('hidden');
-      document.getElementById('guestStatusView').classList.remove('hidden');
-      document.getElementById('guestStatusTitle').textContent = '공유된 여행을 불러오는 중...';
-      document.getElementById('guestStatusDesc').textContent = '로그인 없이 실시간 공동편집 여행 매니저로 연결하고 있습니다.';
-      if (window.lucide) lucide.createIcons();
-
-      if (!initFirebaseSafe() || !fbDb) {
-        const localMatch = archive.trips.find(t => t.id === shareKey);
-        if (localMatch && localMatch.shareEnabled !== false) {
-          openGuestTripObject(localMatch);
-        } else {
-          showGuestBlocked('클라우드 연결을 초기화할 수 없습니다. 네트워크 상태를 확인해 주세요.');
-        }
-        return;
-      }
-
-      if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
-      cloudUnsubscribe = fbDb.collection('trips').doc(shareKey).onSnapshot(doc => {
-        if (!doc.exists) {
-          showGuestBlocked('존재하지 않거나 삭제된 여행 링크입니다. 여행 주최자에게 새 링크를 요청해 주세요.');
-          return;
-        }
-        const d = doc.data();
-        if (d.shareEnabled === false) {
-          showGuestBlocked('주최자가 이 여행의 공유를 잠시 중단했습니다.');
-          return;
-        }
-        if (doc.metadata && doc.metadata.hasPendingWrites) return;
-        const tripObj = {
-          id: doc.id,
-          name: d.name || '공유된 여행',
-          status: d.status || '예정',
-          dateRange: d.dateRange || '',
-          subtitle: d.subtitle || '',
-          description: d.description || '',
-          tags: Array.isArray(d.tags) ? d.tags : [],
-          shareEnabled: true,
-          createdAt: d.createdAt || 0,
-          data: d.data
-        };
-        openGuestTripObject(tripObj);
-      }, () => {
-        showGuestBlocked('이 여행은 공유가 중단되었거나 접근 권한이 없습니다. 주최자에게 새 공유 링크를 요청해 주세요.');
-      });
+      const out=cloneJson(t);
+      delete out.cloudKey; delete out.localOnly;
+      out.shareEnabled=t.shareEnabled===true && !shouldForcePrivate(t);
+      out.updatedAt=Date.now();out.lastWriteSession=CLIENT_SESSION_ID;
+      return out;
     }
 
     function openGuestTripObject(tripObj) {
@@ -3443,67 +3824,41 @@
     }
 
     function syncTripDaysFromDates(trip) {
-      if (!trip || !trip.data) return;
-      let startIso = trip.startDate;
-      let endIso = trip.endDate;
-      if (!startIso || !endIso) {
-        const parsed = parseDateRangeToIso(trip.dateRange);
-        if (parsed) {
-          startIso = parsed.startDate;
-          endIso = parsed.endDate;
+      if(!trip?.data)return;
+      let {startDate:startIso,endDate:endIso}=trip;
+      if(!startIso||!endIso){const parsed=parseDateRangeToIso(trip.dateRange);if(parsed){startIso=parsed.startDate;endIso=parsed.endDate;}}
+      const sDate=parseIsoDateLocal(startIso),eDate=parseIsoDateLocal(endIso);
+      if(!sDate||!eDate)return;
+      const start=sDate<=eDate?sDate:eDate,end=sDate<=eDate?eDate:sDate;
+      const totalDays=Math.round((end-start)/86400000)+1;
+      if(totalDays>366)return; // leave existing dates and data intact
+      trip.startDate=toIsoDateStr(start);trip.endDate=toIsoDateStr(end);
+      trip.dateRange=formatTripDateRangeText(trip.startDate,trip.endDate);
+      const oldDays=Array.isArray(trip.data.days)?trip.data.days:[];
+      const archived=Array.isArray(trip.data.archivedDays)?trip.data.archivedDays:[];
+      const pool=[...oldDays,...archived],used=new Set(),newDays=[],idMap={};
+      for(let i=0;i<totalDays;i++){
+        const cur=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),iso=toIsoDateStr(cur);
+        const dayId='day_'+iso.replace(/-/g,'');
+        const exact=pool.find(d=>!used.has(d)&&(d.dateStr===iso||d.id===dayId));
+        const legacy=oldDays[i]&&!oldDays[i].dateStr&&!used.has(oldDays[i])?oldDays[i]:null;
+        const old=exact||legacy;
+        if(old){used.add(old);idMap[old.id]=dayId;}
+        newDays.push({...cloneJson(old||{}),id:dayId,dateStr:iso,weekday:KO_WEEKDAYS[cur.getDay()],label:formatKoreanMonthDayLabel(iso),subtitle:old?.subtitle||((i+1)+'일차 · '+formatKoreanMonthDayLabel(iso)+' 일정'),items:Array.isArray(old?.items)?old.items:[]});
+      }
+      trip.data.archivedDays=pool.filter(d=>!used.has(d)&&Array.isArray(d.items)&&d.items.length>0);
+      trip.data.days=newDays;
+      if(idMap[trip.data.activeDayId])trip.data.activeDayId=idMap[trip.data.activeDayId];
+      if(!newDays.some(d=>d.id===trip.data.activeDayId))trip.data.activeDayId=newDays[0].id;
+      if(Array.isArray(trip.data.hotelStays))trip.data.hotelStays.forEach(st=>{
+        for(const [key,fallback] of [['checkInDayId',newDays[0].id],['checkOutDayId',newDays[newDays.length-1].id]]){
+          if(st[key]==='none')continue;
+          const originalKey='original_'+key;
+          if(st[originalKey]&&newDays.some(d=>d.id===st[originalKey])){st[key]=st[originalKey];delete st[originalKey];}
+          else if(idMap[st[key]])st[key]=idMap[st[key]];
+          else if(!newDays.some(d=>d.id===st[key])){st[originalKey] ||= st[key];st[key]=fallback;}
         }
-      }
-      if (!startIso || !endIso) return;
-
-      const sDate = parseIsoDateLocal(startIso);
-      const eDate = parseIsoDateLocal(endIso);
-      if (!sDate || !eDate) return;
-
-      const start = sDate <= eDate ? sDate : eDate;
-      const end = sDate <= eDate ? eDate : sDate;
-      const totalDays = Math.min(30, Math.max(1, Math.round((end - start) / 86400000) + 1));
-
-      trip.startDate = toIsoDateStr(start);
-      trip.endDate = toIsoDateStr(new Date(start.getFullYear(), start.getMonth(), start.getDate() + totalDays - 1));
-      trip.dateRange = formatTripDateRangeText(trip.startDate, trip.endDate);
-
-      const oldDays = Array.isArray(trip.data.days) ? trip.data.days : [];
-      const newDays = [];
-      const oldIdToNewId = {};
-
-      for (let i = 0; i < totalDays; i++) {
-        const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-        const iso = toIsoDateStr(cur);
-        const label = formatKoreanMonthDayLabel(iso);
-        // Match existing day by exact dateStr first, else by index
-        const matchedOld = oldDays.find(d => d.dateStr === iso) || (oldDays[i] && !oldDays[i].dateStr ? oldDays[i] : oldDays[i]);
-        const dayId = 'day_' + iso.replace(/-/g, '');
-        if (matchedOld) oldIdToNewId[matchedOld.id] = dayId;
-        newDays.push({
-          id: dayId,
-          dateStr: iso,
-          weekday: KO_WEEKDAYS[cur.getDay()],
-          label,
-          subtitle: matchedOld && matchedOld.subtitle ? matchedOld.subtitle : `${i + 1}일차 · ${label} 일정`,
-          items: matchedOld && Array.isArray(matchedOld.items) ? matchedOld.items : []
-        });
-      }
-
-      trip.data.days = newDays;
-      if (trip.data.activeDayId && oldIdToNewId[trip.data.activeDayId]) {
-        trip.data.activeDayId = oldIdToNewId[trip.data.activeDayId];
-      }
-      if (!newDays.some(d => d.id === trip.data.activeDayId)) {
-        trip.data.activeDayId = newDays[0].id;
-      }
-      if (Array.isArray(trip.data.hotelStays)) {
-        trip.data.hotelStays.forEach(st => {
-          if (st.checkInDayId && oldIdToNewId[st.checkInDayId]) st.checkInDayId = oldIdToNewId[st.checkInDayId];
-          if (st.checkOutDayId && oldIdToNewId[st.checkOutDayId]) st.checkOutDayId = oldIdToNewId[st.checkOutDayId];
-          if (!newDays.some(d => d.id === st.checkInDayId)) st.checkInDayId = newDays[0].id;
-          if (st.checkOutDayId !== 'none' && !newDays.some(d => d.id === st.checkOutDayId)) st.checkOutDayId = newDays[newDays.length - 1].id;
-        });
-      }
+      });
     }
 
     function createDefaultArchive() {
@@ -3520,6 +3875,7 @@
           {
             id: 'trp_fukuoka2027_k8m2x9q4',
             shareEnabled: true,
+            cloudKey: 'trp_fukuoka2027_k8m2x9q4',
             createdAt: 1734500000000,
             name: '후쿠오카 2027',
             status: '예정',
@@ -3532,6 +3888,7 @@
           {
             id: 'trp_fukuoka2nd_p5n7v3w9',
             shareEnabled: true,
+            cloudKey: 'trp_fukuoka2nd_p5n7v3w9',
             createdAt: 1734400000000,
             name: '후쿠오카 두번째',
             status: '예정',
@@ -3547,6 +3904,7 @@
 
     let archive = loadArchive();
     let state = getActiveTrip().data;
+    setShadow();
     let hubFilter = 'all';
     let pendingDeleteTripId = null;
     let restCategoryFilter = 'all';
@@ -3559,16 +3917,18 @@
       const hay = ((tripObj.name || '') + ' ' + (tripObj.subtitle || '') + ' ' + (tripObj.description || '') + ' ' + (Array.isArray(tripObj.tags) ? tripObj.tags.join(' ') : '')).toLowerCase();
       const defaultIds = new Set(DEFAULT_STATE.restaurants.map(r => r.id));
       const hasOverlap = tripObj.data.restaurants.some(r => defaultIds.has(r.id));
+      if(tripObj.data.seedCatalogOnLoad!==true)return false; // existing catalogs are user-owned; never resurrect missing entries
       const isFukuokaTrip = hay.includes('후쿠오카') || hay.includes('하카타') || hay.includes('fukuoka') || hasOverlap;
       if (!isFukuokaTrip) return false;
 
+      const deletedIds = new Set(tripObj.data.deletedRestaurantIds || []);
       const existingIds = new Set(tripObj.data.restaurants.map(r => r.id));
       const existingUrls = new Set(tripObj.data.restaurants.map(r => (r.bookingUrl || '').trim()).filter(Boolean));
       let changed = false;
 
       DEFAULT_STATE.restaurants.forEach(defR => {
         const defUrl = (defR.bookingUrl || '').trim();
-        if (!existingIds.has(defR.id) && (!defUrl || !existingUrls.has(defUrl))) {
+        if (!deletedIds.has(defR.id) && !existingIds.has(defR.id) && (!defUrl || !existingUrls.has(defUrl))) {
           tripObj.data.restaurants.push(JSON.parse(JSON.stringify(defR)));
           existingIds.add(defR.id);
           if (defUrl) existingUrls.add(defUrl);
@@ -3580,18 +3940,16 @@
 
     function loadArchive() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.trips) && parsed.trips.length > 0) {
-            parsed.trips.forEach(t => { syncTripDaysFromDates(t); mergeSyncedGoogleMapsPlaces(t); });
-            return parsed;
-          }
+        const raw=localStorage.getItem(STORAGE_KEY);
+        if(raw){
+          const parsed=JSON.parse(raw);
+          if(validArchive(parsed)){parsed.trips.forEach(normalizeTrip);return parsed;}
+          // Keep original bytes on invalid legacy data, rather than silently overwriting them.
+          try{localStorage.setItem(STORAGE_KEY+'_invalid_recovery',raw);}catch(_){invalidArchiveProtected=true;lastLocalSaveFailed=true;}
+          backupWarning='이전 저장 데이터의 형식에 문제가 있어 별도 복구본을 보관했습니다.';
         }
-      } catch (e) {}
-      const def = createDefaultArchive();
-      def.trips.forEach(t => syncTripDaysFromDates(t));
-      return def;
+      } catch(e) {invalidArchiveProtected=true;lastLocalSaveFailed=true;backupWarning='저장 데이터 확인 중 오류가 발생했습니다. JSON 백업을 보관하세요.';}
+      const def=createDefaultArchive();def.trips.forEach(normalizeTrip);return def;
     }
 
     function getActiveTrip() {
@@ -3603,17 +3961,7 @@
       return t;
     }
 
-    function saveState(skipCloud = false) {
-      if (!isGuestShareMode) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-        } catch (e) {}
-      }
-      if (!skipCloud && !isApplyingRemote) {
-        const active = getActiveTrip();
-        if (active) scheduleCloudPush(active.id);
-      }
-    }
+    function saveState(skipCloud=false){ recordChangesAndSave(skipCloud); }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -3672,6 +4020,7 @@
     }
 
     function getTravelInfo(fromCoords, toCoords, requestedMode = null, partyCount = null) {
+      if(!validCoords(fromCoords)||!validCoords(toCoords))return {mode:"auto",minutes:Infinity,fareJpy:0,perPersonJpy:0,dist:Infinity,icon:"map-pin",badge:TRANSPORT_META.auto.badge,label:"위치 미확인 · 지도에서 확인",unknown:true};
       const dist = getDistanceMeters(fromCoords.lat, fromCoords.lng, toCoords.lat, toCoords.lng);
       const pCount = partyCount || (state.partyFilter === 'all' ? 2 : parseInt(state.partyFilter, 10));
       let mode = requestedMode || state.transportMode || 'auto';
@@ -3685,6 +4034,7 @@
     }
 
     function getAllModesSummary(fromCoords, toCoords, partyCount = 2) {
+      if(!validCoords(fromCoords)||!validCoords(toCoords))return "위치 미확인 · 실제 길찾기 필요";
       const dist = getDistanceMeters(fromCoords.lat, fromCoords.lng, toCoords.lat, toCoords.lng);
       const w = calcModeMetrics(dist, 'walk', partyCount);
       const s = calcModeMetrics(dist, 'subway', partyCount);
@@ -3699,10 +4049,11 @@
         const stay = state.hotelStays.find(h => h.id === placeId);
         if (stay) return { lat: stay.lat, lng: stay.lng, name: stay.name };
       }
-      if (!placeId || placeId === 'hotel') return { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
-      const r = state.restaurants.find(x => x.id === placeId);
+      if (!placeId) return {lat:null,lng:null,name:"위치 미확인"};
+      if (placeId === 'hotel') return { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
+      const r = state.restaurants.find(x => x.id === placeId) || (state.archivedPlaces||[]).find(x=>x.id===placeId);
       if (r) return { lat: r.lat, lng: r.lng, name: r.name };
-      return { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
+      return {lat:null,lng:null,name:"위치 미확인"};
     }
 
     function formatCost(jpy) {
@@ -3731,7 +4082,7 @@
       const upcoming = archive.trips.filter(t => t.status === '예정').length;
       const done = archive.trips.filter(t => t.status === '다녀온 여행').length;
 
-      document.getElementById('hubKpiStrip').innerHTML = `
+      document.getElementById('hubKpiStrip').safeInnerHTML = `
         <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs">
           <div class="text-xs font-semibold text-slate-500">전체 여행</div>
           <div class="text-2xl font-bold text-slate-900 mt-1">${total} <span class="text-xs font-medium text-slate-400">건</span></div>
@@ -3757,7 +4108,7 @@
       const filtered = archive.trips.filter(t => {
         if (hubFilter !== 'all' && t.status !== hubFilter) return false;
         if (q) {
-          const hay = `${t.name} ${t.subtitle || ''} ${t.description || ''} ${(t.tags || []).join(' ')}`.toLowerCase();
+          const hay = `${esc(t.name)} ${t.subtitle || ''} ${t.description || ''} ${(t.tags || []).join(' ')}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -3773,17 +4124,17 @@
             <div>
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">${t.status}</span>
-                  ${t.subtitle ? `<span class="text-xs font-medium text-slate-500">${t.subtitle}</span>` : ''}
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">${esc(t.status)}</span>
+                  ${t.subtitle ? `<span class="text-xs font-medium text-slate-500">${esc(t.subtitle)}</span>` : ''}
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-edit-trip="${t.id}" title="여행 정보 수정" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-400 hover:text-slate-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                  <button type="button" data-ask-del-trip="${t.id}" title="여행 삭제" class="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-edit-trip="${esc(t.id)}" title="여행 정보 수정" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-400 hover:text-slate-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-ask-del-trip="${esc(t.id)}" title="여행 삭제" class="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                 </div>
               </div>
-              <h2 class="text-base font-bold text-slate-900 mt-2.5">${t.name}</h2>
-              ${t.dateRange ? `<div class="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold text-slate-700"><i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i> ${t.dateRange}</div>` : ''}
-              ${t.description ? `<p class="text-xs text-slate-600 mt-2.5 leading-relaxed">${t.description}</p>` : ''}
+              <h2 class="text-base font-bold text-slate-900 mt-2.5">${esc(t.name)}</h2>
+              ${t.dateRange ? `<div class="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold text-slate-700"><i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i> ${esc(t.dateRange)}</div>` : ''}
+              ${t.description ? `<p class="text-xs text-slate-600 mt-2.5 leading-relaxed">${esc(t.description)}</p>` : ''}
               <div class="flex items-center gap-1.5 flex-wrap mt-3">
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800">${dayCount}일 일정</span>
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-800">맛집 ${restCount}곳</span>
@@ -3792,19 +4143,19 @@
             </div>
             <div class="pt-3 border-t border-stone-100 space-y-2">
               <div class="flex items-center justify-between gap-2 text-[11px]">
-                <button type="button" data-toggle-share="${t.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold border transition ${t.shareEnabled !== false ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-stone-100 text-slate-500 border-stone-200 hover:bg-stone-200'}">
+                <button type="button" data-toggle-share="${esc(t.id)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold border transition ${t.shareEnabled !== false ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-stone-100 text-slate-500 border-stone-200 hover:bg-stone-200'}">
                   <span class="w-1.5 h-1.5 rounded-full ${t.shareEnabled !== false ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
                   ${t.shareEnabled !== false ? '동행자 링크 공유 중' : '비공개 (링크 차단됨)'}
                 </button>
-                <button type="button" data-regen-share="${t.id}" title="새 비밀 링크 발급 (기존 링크 무효화)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition">
+                <button type="button" data-regen-share="${esc(t.id)}" title="새 비밀 링크 발급 (기존 링크 무효화)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition">
                   <i data-lucide="refresh-cw" class="w-3 h-3"></i> 링크 재발급
                 </button>
               </div>
               <div class="flex items-center gap-2">
-                <button type="button" data-open-trip="${t.id}" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">
+                <button type="button" data-open-trip="${esc(t.id)}" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">
                   여행 매니저 열기 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                 </button>
-                <button type="button" data-copy-trip-link="${t.id}" class="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl text-xs font-semibold ${t.shareEnabled !== false ? 'bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200' : 'bg-stone-100 text-slate-400 cursor-not-allowed'} transition">
+                <button type="button" data-copy-trip-link="${esc(t.id)}" class="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl text-xs font-semibold ${t.shareEnabled !== false ? 'bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200' : 'bg-stone-100 text-slate-400 cursor-not-allowed'} transition">
                   <i data-lucide="link" class="w-3.5 h-3.5"></i> 공유 링크
                 </button>
               </div>
@@ -3822,7 +4173,7 @@
           <div class="text-xs text-slate-400">별도 URL 없이 새 여행 매니저 즉시 생성</div>
         </button>
       `;
-      grid.innerHTML = cardsHtml + addCardHtml;
+      grid.safeInnerHTML = cardsHtml + addCardHtml;
     }
 
     // Core Render Function
@@ -3845,7 +4196,7 @@
         // Populate trip switcher dropdown
         const sw = document.getElementById('tripSwitcherSelect');
         if (sw) {
-          sw.innerHTML = archive.trips.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+          sw.safeInnerHTML = archive.trips.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
           sw.value = activeTrip.id;
         }
 
@@ -3859,11 +4210,12 @@
           renderMapView();
         }
       }
+      updateSyncStatusText();
       if (window.lucide) lucide.createIcons();
     }
 
     function renderHeaderAndControls() {
-      const tMeta = TRANSPORT_META[state.transportMode || 'auto'];
+      const tMeta = TRANSPORT_META[state.transportMode || 'auto']||TRANSPORT_META.auto;
       document.getElementById('headerHotelSummary').textContent =
         `기준 숙소: ${state.hotel.name} · 기본 이동: ${tMeta.name} · 환율 100엔=${state.jpyRate}원`;
       const gSel = document.getElementById('globalTransportSelect');
@@ -3905,7 +4257,7 @@
       const activeDay = state.days.find(d => d.id === state.activeDayId) || state.days[0];
       const dayItems = activeDay ? activeDay.items.length : 0;
 
-      document.getElementById('kpiStrip').innerHTML = `
+      document.getElementById('kpiStrip').safeInnerHTML = `
         <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-xs">
           <div class="text-[11px] font-semibold text-slate-500">${modeName} 15분 내 맛집</div>
           <div class="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">${fastReachCount} <span class="text-xs font-medium text-slate-400">/ ${state.restaurants.length}곳</span></div>
@@ -3924,7 +4276,7 @@
         <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-xs">
           <div class="text-[11px] font-semibold text-slate-500">준비사항 체크</div>
           <div class="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">${doneCheck} <span class="text-xs font-medium text-slate-400">/ ${state.checklist.length}</span></div>
-          <div class="text-[11px] text-amber-700 mt-0.5">하카타 맛집·Saved·더들리 연동 완료</div>
+          <div class="text-[11px] text-amber-700 mt-0.5">저장된 장소 목록 · 최신 정보 확인 필요</div>
         </div>
       `;
     }
@@ -3932,7 +4284,7 @@
     // TAB 1: TIMETABLE + DYNAMIC ROUTE RECOMMENDER
     function renderTimetable() {
       const dayTabsEl = document.getElementById('dayTabsContainer');
-      dayTabsEl.innerHTML = state.days.map(d => {
+      dayTabsEl.safeInnerHTML = state.days.map(d => {
         const active = d.id === state.activeDayId;
         const wkColor = !active && d.weekday === '일' ? 'text-rose-600' : (!active && d.weekday === '토' ? 'text-sky-700' : '');
         return `
@@ -3944,6 +4296,7 @@
 
       const activeDay = state.days.find(d => d.id === state.activeDayId) || state.days[0];
       if (!activeDay) return;
+      renderArchivedDays();
       state.activeDayId = activeDay.id;
 
       document.getElementById('activeDayHeading').textContent = `${activeDay.label} 타임테이블`;
@@ -3962,6 +4315,7 @@
 
       let totalMoveMin = 0;
       let totalFareJpy = 0;
+      let routeUnknown = false;
       let prevCoords = isFirstDay ? null : { lat: morningHotel.lat, lng: morningHotel.lng, name: morningHotel.name };
       const timelineEl = document.getElementById('timelineList');
 
@@ -3970,7 +4324,7 @@
         <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <span class="px-2 py-0.5 rounded-md bg-emerald-700 text-white text-[10px] font-bold shrink-0">출발</span>
-            <span class="font-bold text-emerald-950 truncate">🏨 ${morningHotel.name} 출발</span>
+            <span class="font-bold text-emerald-950 truncate">🏨 ${esc(morningHotel.name)} 출발</span>
             <span class="text-[11px] text-emerald-700 hidden sm:inline">· 숙박 후 하루 일정 시작</span>
           </div>
         </div>
@@ -3994,13 +4348,12 @@
           const curCoords = getPlaceCoords(item.placeId);
           const itemParty = parseInt(item.partySize, 10) || 2;
           const reqMode = item.transportMode && item.transportMode !== 'auto' ? item.transportMode : state.transportMode;
-          const isSameSpot = prevCoords && getDistanceMeters(prevCoords.lat, prevCoords.lng, curCoords.lat, curCoords.lng) <= 40;
+          const isSameSpot = validCoords(prevCoords) && validCoords(curCoords) && getDistanceMeters(prevCoords.lat, prevCoords.lng, curCoords.lat, curCoords.lng) <= 40;
           const isFirstDayArrivalFlight = isFirstDay && idx === 0 && (item.category === '항공편' || item.placeId === 'airport_fuk');
           const showConnector = !!prevCoords && !isSameSpot && !isFirstDayArrivalFlight;
           const travel = showConnector ? getTravelInfo(prevCoords, curCoords, reqMode, itemParty) : null;
           if (showConnector && travel) {
-            totalMoveMin += travel.minutes;
-            totalFareJpy += travel.fareJpy;
+            if(travel.unknown)routeUnknown=true;else{totalMoveMin += travel.minutes;totalFareJpy += travel.fareJpy;}
           }
 
           const linkedRest = state.restaurants.find(r => r.id === item.placeId);
@@ -4011,28 +4364,29 @@
                 <div class="w-0.5 h-4 bg-stone-300"></div>
                 <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border ${travel.badge} font-semibold">
                   <i data-lucide="${travel.icon}" class="w-3 h-3"></i>
-                  ${prevCoords.name} → ${travel.label}
+                  ${esc(prevCoords.name)} → ${travel.label}
                 </span>
               </div>
-              <button type="button" data-cycle-sched-transport="${item.id}" title="클릭해 이동수단 변경" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 border border-stone-200 transition">
-                수단 전환: ${TRANSPORT_META[item.transportMode || 'auto'].name} ↻
-              </button>
-            </div>
-          ` : '';
+              <button type="button" data-cycle-sched-transport="${esc(item.id)}" title="클릭해 이동수단 변경" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 border border-stone-200 transition">
+                수단 전환: ${(TRANSPORT_META[item.transportMode || 'auto']||TRANSPORT_META.auto).name} ↻
+                             </button>
+               ${validCoords(prevCoords)&&validCoords(curCoords)?`<a class="text-[11px] font-semibold text-sky-700 underline" target="_blank" rel="noopener noreferrer" href="${getRouteDirectionsUrl(prevCoords,curCoords,reqMode)}">실제 길찾기 ↗</a>`:""}
+             </div>
+           ` : '';
 
-          prevCoords = curCoords;
+           prevCoords = curCoords;
 
           return `
             ${connectorHtml}
             <div class="p-3.5 rounded-xl border ${item.category === '항공편' ? 'border-sky-200 border-l-4 border-l-sky-500 bg-sky-50/30' : item.category === '숙소' ? 'border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/20' : 'border-stone-200 bg-white'} hover:border-slate-300 transition shadow-2xs">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-start gap-3 min-w-0">
-                  <div class="px-2.5 py-1 rounded-lg ${item.category === '항공편' ? 'bg-sky-600' : 'bg-slate-900'} text-white text-xs font-bold shrink-0">${item.time}${item.flightInfo && item.flightInfo.arrival ? ' → ' + item.flightInfo.arrival : ''}</div>
+                  <div class="px-2.5 py-1 rounded-lg ${item.category === '항공편' ? 'bg-sky-600' : 'bg-slate-900'} text-white text-xs font-bold shrink-0">${esc(item.time)}${item.flightInfo && item.flightInfo.arrival ? ' → ' + item.flightInfo.arrival : ''}</div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       ${linkedRest
-                        ? `<button type="button" data-place-detail="${linkedRest.id}" class="text-left text-sm font-bold text-slate-900 hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-4 transition">${item.title}</button>`
-                        : `<span class="text-sm font-bold text-slate-900">${item.title}</span>`
+                        ? `<button type="button" data-place-detail="${esc(linkedRest.id)}" class="text-left text-sm font-bold text-slate-900 hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-4 transition">${esc(item.title)}</button>`
+                        : `<span class="text-sm font-bold text-slate-900">${esc(item.title)}</span>`
                       }
                       ${linkedRest && linkedRest.saved ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">★ 저장</span>' : ''}
                     </div>
@@ -4046,20 +4400,20 @@
                       </div>
                     ` : ''}
                     <div class="flex items-center gap-1.5 flex-wrap mt-1">
-                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${item.category === '항공편' ? 'bg-sky-100 text-sky-800' : item.category === '숙소' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-slate-700'}">${item.category}</span>
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${item.category === '항공편' ? 'bg-sky-100 text-sky-800' : item.category === '숙소' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-slate-700'}">${esc(item.category)}</span>
                       <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-800">${item.partySize === 'all' ? '전원 일정' : item.partySize + '인 일정'}</span>
-                      <button type="button" data-cycle-sched-status="${item.id}" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getStatusBadgeClass(status)}">${status}</button>
+                      <button type="button" data-cycle-sched-status="${esc(item.id)}" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getStatusBadgeClass(status)}">${status}</button>
                       ${linkedRest ? `<span class="text-[11px] text-slate-500">${formatCost(linkedRest.costJpy)}</span>` : ''}
                     </div>
-                    ${item.memo ? `<p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${item.memo}</p>` : ''}
-                    ${linkedRest ? `<p class="text-[11px] text-slate-500 mt-1">영업: ${linkedRest.hours} · 주류: ${linkedRest.drinks}</p>` : ''}
+                    ${item.memo ? `<p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${esc(item.memo)}</p>` : ''}
+                    ${linkedRest ? `<p class="text-[11px] text-slate-500 mt-1">영업: ${esc(linkedRest.hours)} · 주류: ${esc(linkedRest.drinks)}</p>` : ''}
                   </div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-move-sched="${item.id}" data-dir="-1" title="시간 앞당기기" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>
-                  <button type="button" data-move-sched="${item.id}" data-dir="1" title="시간 늦추기" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i></button>
-                  <button type="button" data-edit-sched="${item.id}" title="수정" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                  <button type="button" data-del-sched="${item.id}" title="삭제" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-move-sched="${esc(item.id)}" data-dir="-1" title="시간 앞당기기" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-move-sched="${esc(item.id)}" data-dir="1" title="시간 늦추기" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-edit-sched="${esc(item.id)}" title="수정" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-del-sched="${esc(item.id)}" title="삭제" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                 </div>
               </div>
             </div>
@@ -4071,17 +4425,16 @@
       if (hasOvernightStay && nightHotel) {
         const nightCoords = { lat: nightHotel.lat, lng: nightHotel.lng, name: nightHotel.name };
         let returnConnHtml = '';
-        if (prevCoords && getDistanceMeters(prevCoords.lat, prevCoords.lng, nightCoords.lat, nightCoords.lng) > 40) {
+        if (prevCoords && (!validCoords(prevCoords)||getDistanceMeters(prevCoords.lat,prevCoords.lng,nightCoords.lat,nightCoords.lng)>40)) {
           const pCnt = state.partyFilter === 'all' ? 2 : parseInt(state.partyFilter, 10);
           const retTravel = getTravelInfo(prevCoords, nightCoords, state.transportMode, pCnt);
-          totalMoveMin += retTravel.minutes;
-          totalFareJpy += retTravel.fareJpy;
+          if(retTravel.unknown)routeUnknown=true;else{totalMoveMin+=retTravel.minutes;totalFareJpy+=retTravel.fareJpy;}
           returnConnHtml = `
             <div class="flex items-center gap-2 pl-5 py-1 text-[11px]">
               <div class="w-0.5 h-4 bg-stone-300"></div>
               <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border ${retTravel.badge} font-semibold">
                 <i data-lucide="${retTravel.icon}" class="w-3 h-3"></i>
-                ${prevCoords.name} → ${retTravel.label}
+                ${esc(prevCoords.name)} → ${retTravel.label}
               </span>
             </div>
           `;
@@ -4091,7 +4444,7 @@
           <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs shadow-2xs">
             <div class="flex items-center gap-2 min-w-0">
               <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-bold shrink-0">🌙 숙박</span>
-              <span class="font-bold truncate">🏨 ${nightHotel.name} 복귀 · 숙박</span>
+              <span class="font-bold truncate">🏨 ${esc(nightHotel.name)} 복귀 · 숙박</span>
             </div>
             <span class="text-[11px] text-slate-300 shrink-0 hidden sm:inline">다음 날 이 숙소에서 출발</span>
           </div>
@@ -4105,9 +4458,9 @@
         `;
       }
 
-      timelineEl.innerHTML = startBannerHtml + itemsHtml + endBannerHtml;
+      timelineEl.safeInnerHTML = startBannerHtml + itemsHtml + endBannerHtml;
 
-      document.getElementById('dayWalkSummary').textContent = `총 이동 약 ${totalMoveMin}분 · 교통비 약 ¥${totalFareJpy.toLocaleString()}`;
+      document.getElementById('dayWalkSummary').textContent = `직선거리 추정 이동 ${Number.isFinite(totalMoveMin)?totalMoveMin:"미확인"}분 · 추정 교통비 ¥${totalFareJpy.toLocaleString()}${routeUnknown?" · 일부 위치 미확인":""}`;
 
       // Dynamic Route-Aware Recommendations based on last stop in active day
       const anchorStop = filteredItems.length > 0 ? getPlaceCoords(filteredItems[filteredItems.length - 1].placeId) : { lat: state.hotel.lat, lng: state.hotel.lng, name: state.hotel.name };
@@ -4115,16 +4468,17 @@
       const recCat = document.getElementById('recCategorySelect').value;
 
       document.getElementById('dynamicRecContext').textContent =
-        `기준 위치: '${anchorStop.name}' · 이동: ${(TRANSPORT_META[state.transportMode || 'auto']).name} · 다음 ${String(nextTimeHour).padStart(2, '0')}:00`;
+        `기준 위치: '${esc(anchorStop.name)}' · 이동: ${(TRANSPORT_META[state.transportMode || 'auto']).name} · 다음 ${String(nextTimeHour).padStart(2, '0')}:00`;
 
       const scheduledIds = new Set(activeDay.items.map(i => i.placeId));
       const candidates = state.restaurants
+        .filter(matchesFoodPreference)
         .filter(r => !scheduledIds.has(r.id))
         .filter(r => recCat === 'all' || r.category === recCat)
         .filter(r => state.partyFilter === 'all' || r.partySizes.includes(state.partyFilter))
         .map(r => {
           const travel = getTravelInfo(anchorStop, r);
-          const isOpen = nextTimeHour >= (r.openStart || 0) && nextTimeHour <= (r.openEnd || 24);
+          const isOpen = isVerifiedOpen(r,nextTimeHour);
           return { ...r, travel, isOpen };
         })
         .sort((a, b) => (b.isOpen - a.isOpen) || (a.travel.minutes - b.travel.minutes) || (a.travel.dist - b.travel.dist))
@@ -4132,14 +4486,14 @@
 
       const recEl = document.getElementById('dynamicRecList');
       if (candidates.length === 0) {
-        recEl.innerHTML = '<div class="text-xs text-slate-500 py-4 text-center">조건에 맞는 미배치 후보가 없습니다.</div>';
+        recEl.safeInnerHTML = '<div class="text-xs text-slate-500 py-4 text-center">조건에 맞는 미배치 후보가 없습니다.</div>';
       } else {
-        recEl.innerHTML = candidates.map(c => `
+        recEl.safeInnerHTML = candidates.map(c => `
           <div class="p-3 rounded-xl border border-stone-200 bg-stone-50/60 hover:bg-white transition">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <button type="button" data-place-detail="${c.id}" class="text-left text-xs font-bold text-slate-900 hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-2 transition">${c.name}</button>
+                  <button type="button" data-place-detail="${esc(c.id)}" class="text-left text-xs font-bold text-slate-900 hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-2 transition">${esc(c.name)}</button>
                   ${c.saved ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800">★저장</span>' : ''}
                 </div>
                 <div class="text-[11px] text-slate-600 mt-0.5 flex items-center gap-2 flex-wrap">
@@ -4149,9 +4503,9 @@
                   <span>·</span>
                   <span>¥${c.costJpy.toLocaleString()}</span>
                 </div>
-                <div class="text-[11px] text-slate-500 mt-0.5 truncate">주류: ${c.drinks}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 truncate">주류: ${esc(c.drinks)}</div>
               </div>
-              <button type="button" data-quick-add-rest="${c.id}" data-suggest-time="${String(nextTimeHour).padStart(2, '0')}:00" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">
+              <button type="button" data-quick-add-rest="${esc(c.id)}" data-suggest-time="${String(nextTimeHour).padStart(2, '0')}:00" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">
                 + 배치
               </button>
             </div>
@@ -4183,7 +4537,7 @@
       const areaVal = document.getElementById('restAreaFilter').value;
       const sortVal = document.getElementById('restSortSelect').value;
 
-      let list = state.restaurants.map(r => ({
+      let list = state.restaurants.filter(matchesFoodPreference).map(r => ({
         ...r,
         walkInfo: getTravelInfo(state.hotel, r)
       }));
@@ -4196,7 +4550,7 @@
         } else if (areaVal !== 'all' && r.area !== areaVal) return false;
         if (state.partyFilter !== 'all' && !r.partySizes.includes(state.partyFilter)) return false;
         if (q) {
-          const hay = `${r.name} ${r.category} ${r.drinks} ${r.memo} ${r.area}`.toLowerCase();
+          const hay = `${esc(r.name)} ${esc(r.category)} ${esc(r.drinks)} ${esc(r.memo)} ${esc(r.area)}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -4215,10 +4569,10 @@
         .map(r => ({ ...r, walkInfo: getTravelInfo(state.hotel, r) }));
 
       if (compItems.length === 0) {
-        compEl.innerHTML = '<div class="text-xs text-slate-500 text-center py-6">비교할 식당을 아래 목록에서 선택하거나 상단 프리셋 버튼을 눌러주세요.</div>';
+        compEl.safeInnerHTML = '<div class="text-xs text-slate-500 text-center py-6">비교할 식당을 아래 목록에서 선택하거나 상단 프리셋 버튼을 눌러주세요.</div>';
       } else {
         const partyMultiplier = state.partyFilter === 'all' ? 2 : parseInt(state.partyFilter, 10);
-        compEl.innerHTML = `
+        compEl.safeInnerHTML = `
           <table class="w-full text-xs text-left border-collapse min-w-[640px]">
             <thead>
               <tr class="border-b border-stone-200 bg-stone-50">
@@ -4226,8 +4580,8 @@
                 ${compItems.map(c => `
                   <th class="py-2.5 px-3 font-bold text-slate-900">
                     <div class="flex items-start justify-between gap-1">
-                      <span>${c.name} ${c.saved ? '<span class="text-amber-600">★</span>' : ''}</span>
-                      <button type="button" data-toggle-compare="${c.id}" class="text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                      <span>${esc(c.name)} ${c.saved ? '<span class="text-amber-600">★</span>' : ''}</span>
+                      <button type="button" data-toggle-compare="${esc(c.id)}" class="text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
                     </div>
                   </th>
                 `).join('')}
@@ -4245,19 +4599,19 @@
               </tr>
               <tr>
                 <td class="py-2.5 px-3 font-semibold text-slate-500">장르 / 권역</td>
-                ${compItems.map(c => `<td class="py-2.5 px-3">${c.category} · ${c.area}</td>`).join('')}
+                ${compItems.map(c => `<td class="py-2.5 px-3">${esc(c.category)} · ${esc(c.area)}</td>`).join('')}
               </tr>
               <tr>
                 <td class="py-2.5 px-3 font-semibold text-slate-500">영업시간</td>
-                ${compItems.map(c => `<td class="py-2.5 px-3 text-slate-700">${c.hours}</td>`).join('')}
+                ${compItems.map(c => `<td class="py-2.5 px-3 text-slate-700">${esc(c.hours)}</td>`).join('')}
               </tr>
               <tr>
                 <td class="py-2.5 px-3 font-semibold text-slate-500">예약 가능 여부</td>
                 ${compItems.map(c => `
                   <td class="py-2.5 px-3">
-                    <div class="font-semibold text-slate-800">${c.bookable}</div>
-                    <a href="${c.bookingUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] text-sky-700 hover:underline mt-0.5">
-                      예약/정보 링크 <i data-lucide="external-link" class="w-3 h-3"></i>
+                    <div class="font-semibold text-slate-800">${esc(c.bookable)}</div>
+                    <a href="${esc(actualBookingUrl(c)||getPlaceGoogleMapsUrl(c))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] text-sky-700 hover:underline mt-0.5">
+                      ${actualBookingUrl(c)?"예약 사이트":"지도 정보"} <i data-lucide="external-link" class="w-3 h-3"></i>
                     </a>
                   </td>
                 `).join('')}
@@ -4273,7 +4627,7 @@
               </tr>
               <tr>
                 <td class="py-2.5 px-3 font-semibold text-slate-500">주류 선택지</td>
-                ${compItems.map(c => `<td class="py-2.5 px-3 text-slate-700">${c.drinks}</td>`).join('')}
+                ${compItems.map(c => `<td class="py-2.5 px-3 text-slate-700">${esc(c.drinks)}</td>`).join('')}
               </tr>
               <tr>
                 <td class="py-2.5 px-3 font-semibold text-slate-500">적합 인원</td>
@@ -4283,7 +4637,7 @@
                 <td class="py-2.5 px-3 font-semibold text-slate-500">바로 실행</td>
                 ${compItems.map(c => `
                   <td class="py-2.5 px-3">
-                    <button type="button" data-quick-add-rest="${c.id}" data-suggest-time="18:30" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold">+ 현재 일차에 추가</button>
+                    <button type="button" data-quick-add-rest="${esc(c.id)}" data-suggest-time="18:30" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold">+ 현재 일차에 추가</button>
                   </td>
                 `).join('')}
               </tr>
@@ -4295,11 +4649,11 @@
       // Cards Grid
       const gridEl = document.getElementById('restaurantCardsGrid');
       if (list.length === 0) {
-        gridEl.innerHTML = '<div class="col-span-full text-center py-10 text-xs text-slate-500 bg-white rounded-2xl border border-stone-200">검색 조건에 맞는 식당이 없습니다.</div>';
+        gridEl.safeInnerHTML = '<div class="col-span-full text-center py-10 text-xs text-slate-500 bg-white rounded-2xl border border-stone-200">검색 조건에 맞는 식당이 없습니다.</div>';
         return;
       }
 
-      gridEl.innerHTML = list.map(r => {
+      gridEl.safeInnerHTML = list.map(r => {
         const isCompared = state.compareIds.includes(r.id);
         return `
           <article class="bg-white rounded-2xl border ${isCompared ? 'border-rose-400 ring-1 ring-rose-200' : 'border-stone-200'} shadow-xs p-4 flex flex-col justify-between gap-3">
@@ -4307,37 +4661,37 @@
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <div class="flex items-center gap-1.5 flex-wrap mb-1">
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-stone-100 text-slate-700">${r.category}</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-stone-100 text-slate-700">${esc(r.category)}</span>
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${r.walkInfo.mode === 'walk' ? 'bg-emerald-50 text-emerald-800' : 'bg-indigo-50 text-indigo-800'}">${r.walkInfo.label}</span>
                     ${Array.isArray(r.savedLists) && r.savedLists.length > 0 ? r.savedLists.map(l => `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">★ ${l}</span>`).join('') : (r.saved ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">★ 내 저장 장소</span>' : '')}
                   </div>
-                  <button type="button" data-place-detail="${r.id}" class="text-left text-sm font-bold text-slate-900 hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-4 transition">${r.name}</button>
+                  <button type="button" data-place-detail="${esc(r.id)}" class="text-left text-sm font-bold text-slate-900 hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-4 transition">${esc(r.name)}</button>
                 </div>
-                <button type="button" data-cycle-rest-status="${r.id}" class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus}</button>
+                <button type="button" data-cycle-rest-status="${esc(r.id)}" class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${esc(r.bookingStatus)}</button>
               </div>
 
               <div class="mt-2.5 space-y-1 text-xs text-slate-600">
-                <div class="flex items-start gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span>${r.hours}</span></div>
-                <div class="flex items-start gap-1.5"><i data-lucide="wallet" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span><strong>${formatCost(r.costJpy)}</strong> · ${r.bookable}</span></div>
-                <div class="flex items-start gap-1.5"><i data-lucide="wine" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span>${r.drinks}</span></div>
+                <div class="flex items-start gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span>${esc(r.hours)}</span></div>
+                <div class="flex items-start gap-1.5"><i data-lucide="wallet" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span><strong>${formatCost(r.costJpy)}</strong> · ${esc(r.bookable)}</span></div>
+                <div class="flex items-start gap-1.5"><i data-lucide="wine" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span>${esc(r.drinks)}</span></div>
                 <div class="flex items-center gap-1 pt-0.5">
                   ${r.partySizes.map(p => `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-bold">${p}인 가능</span>`).join('')}
                 </div>
-                ${r.memo ? `<p class="text-[11px] text-slate-500 pt-1 leading-relaxed">${r.memo}</p>` : ''}
+                ${r.memo ? `<p class="text-[11px] text-slate-500 pt-1 leading-relaxed">${esc(r.memo)}</p>` : ''}
               </div>
             </div>
 
             <div class="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-1.5 flex-wrap">
               <div class="flex items-center gap-1.5">
-                <button type="button" data-toggle-compare="${r.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                <button type="button" data-toggle-compare="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${
                   isCompared ? 'bg-rose-600 text-white' : 'bg-stone-100 hover:bg-stone-200 text-slate-800'
                 }">${isCompared ? '비교 중 ✓' : '+ 비교 담기'}</button>
-                <button type="button" data-quick-add-rest="${r.id}" data-suggest-time="18:30" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">+ 일정 추가</button>
+                <button type="button" data-quick-add-rest="${esc(r.id)}" data-suggest-time="18:30" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">+ 일정 추가</button>
               </div>
               <div class="flex items-center gap-1">
-                ${r.bookingUrl ? `<a href="${r.bookingUrl}" target="_blank" rel="noopener noreferrer" title="예약/정보 링크" class="p-1.5 rounded-lg hover:bg-sky-50 text-sky-700"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>` : ''}
-                <button type="button" data-edit-rest="${r.id}" title="수정" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                <button type="button" data-del-rest="${r.id}" title="삭제" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                ${actualBookingUrl(r)||getPlaceGoogleMapsUrl(r) ? `<a href="${esc(actualBookingUrl(r)||getPlaceGoogleMapsUrl(r))}" target="_blank" rel="noopener noreferrer" title="${actualBookingUrl(r)?"예약 사이트":"지도 정보"}" class="p-1.5 rounded-lg hover:bg-sky-50 text-sky-700"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>` : ''}
+                <button type="button" data-edit-rest="${esc(r.id)}" title="수정" class="p-1.5 rounded-lg hover:bg-stone-100 text-slate-500"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-del-rest="${esc(r.id)}" title="삭제" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
               </div>
             </div>
           </article>
@@ -4355,6 +4709,7 @@
         }`;
       });
       const savedPlaces = state.restaurants
+        .filter(matchesFoodPreference)
         .filter(r => r.saved)
         .filter(r => savedListFilter === 'all' || (Array.isArray(r.savedLists) && r.savedLists.includes(savedListFilter)))
         .map(r => ({ ...r, walkInfo: getTravelInfo(state.hotel, r) }))
@@ -4367,24 +4722,24 @@
         <div class="p-3 rounded-xl border border-stone-200 bg-stone-50/70 flex flex-col gap-2">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="text-xs font-bold text-slate-900 flex items-center gap-1 flex-wrap"><button type="button" data-place-detail="${r.id}" class="text-left hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-2 transition">${r.name}</button> <span class="text-amber-600 font-semibold">★ ${r.rating || ''}</span> ${(r.savedLists || []).map(l => `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-100 text-amber-900">${l}</span>`).join('')}</div>
-              <div class="text-[11px] text-slate-600 mt-0.5">${r.walkInfo.label} · ${r.hours}</div>
+              <div class="text-xs font-bold text-slate-900 flex items-center gap-1 flex-wrap"><button type="button" data-place-detail="${esc(r.id)}" class="text-left hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-2 transition">${esc(r.name)}</button> <span class="text-amber-600 font-semibold">★ ${r.rating || ''}</span> ${(r.savedLists || []).map(l => `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-100 text-amber-900">${l}</span>`).join('')}</div>
+              <div class="text-[11px] text-slate-600 mt-0.5">${r.walkInfo.label} · ${esc(r.hours)}</div>
             </div>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus}</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${esc(r.bookingStatus)}</span>
           </div>
-          <p class="text-[11px] text-slate-600 leading-relaxed">${r.memo}</p>
+          <p class="text-[11px] text-slate-600 leading-relaxed">${esc(r.memo)}</p>
           <div class="flex items-center justify-between gap-2 pt-1">
-            <span class="text-[11px] font-semibold text-slate-700">${formatCost(r.costJpy)} · ${r.bookable}</span>
+            <span class="text-[11px] font-semibold text-slate-700">${formatCost(r.costJpy)} · ${esc(r.bookable)}</span>
             <div class="flex items-center gap-1.5">
-              <button type="button" data-toggle-compare="${r.id}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-stone-200 hover:bg-stone-100 text-slate-800">비교 담기</button>
-              <button type="button" data-quick-add-rest="${r.id}" data-suggest-time="12:00" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-white">+ 일정 배치</button>
+              <button type="button" data-toggle-compare="${esc(r.id)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-stone-200 hover:bg-stone-100 text-slate-800">비교 담기</button>
+              <button type="button" data-quick-add-rest="${esc(r.id)}" data-suggest-time="12:00" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-white">+ 일정 배치</button>
             </div>
           </div>
         </div>
       `;
 
-      document.getElementById('savedHakataList').innerHTML = hakataSaved.map(renderCard).join('') || '<div class="text-xs text-slate-400">없음</div>';
-      document.getElementById('savedTenjinList').innerHTML = tenjinSaved.map(renderCard).join('') || '<div class="text-xs text-slate-400">없음</div>';
+      document.getElementById('savedHakataList').safeInnerHTML = hakataSaved.map(renderCard).join('') || '<div class="text-xs text-slate-400">없음</div>';
+      document.getElementById('savedTenjinList').safeInnerHTML = tenjinSaved.map(renderCard).join('') || '<div class="text-xs text-slate-400">없음</div>';
     }
 
     // TAB 4: LEAFLET MAP (ArcGIS World Street Map)
@@ -4399,12 +4754,13 @@
     }
 
     function renderMapView() {
+      if(!window.L){showToast('지도 라이브러리 로드 실패. 네트워크를 확인하세요.');return;}
       initMapIfNeeded();
-      setTimeout(() => leafletMap.invalidateSize(), 120);
+      setTimeout(() => leafletMap?.invalidateSize(), 120);
 
       const daySel = document.getElementById('mapDaySelect');
       const prevVal = daySel.value || state.activeDayId;
-      daySel.innerHTML = state.days.map(d => `<option value="${d.id}">${d.label} 동선</option>`).join('');
+      daySel.safeInnerHTML = state.days.map(d => `<option value="${d.id}">${d.label} 동선</option>`).join('');
       daySel.value = state.days.some(d => d.id === prevVal) ? prevVal : state.activeDayId;
 
       mapLayerGroup.clearLayers();
@@ -4412,7 +4768,7 @@
       // Dynamic 10-min reach radius by active transport mode
       const activeTMeta = TRANSPORT_META[state.transportMode || 'auto'] || TRANSPORT_META.auto;
       const radLabel = document.getElementById('mapRadiusLabel');
-      if (radLabel) radLabel.textContent = `${activeTMeta.name} 10분 도달 반경 (${(activeTMeta.radiusM / 1000).toFixed(1)}km)`;
+      if (radLabel) radLabel.textContent = `${activeTMeta.name} 10분 추정 반경 (${(activeTMeta.radiusM / 1000).toFixed(1)}km)`;
       if (document.getElementById('mapShowRadius').checked) {
         L.circle([state.hotel.lat, state.hotel.lng], {
           radius: activeTMeta.radiusM,
@@ -4436,7 +4792,7 @@
         .addTo(mapLayerGroup);
 
       // Restaurant Markers
-      const visibleRests = state.restaurants.filter(r => state.partyFilter === 'all' || r.partySizes.includes(state.partyFilter));
+      const visibleRests = state.restaurants.filter(matchesFoodPreference).filter(validCoords).filter(r => state.partyFilter === 'all' || r.partySizes.includes(state.partyFilter));
       visibleRests.forEach(r => {
         const bg = getCategoryColor(r.category, r.saved);
         const label = r.saved ? '★' : (r.category === '스시·해산물' ? '스' : r.category === '야키토리' ? '야' : '고');
@@ -4450,10 +4806,10 @@
         L.marker([r.lat, r.lng], { icon })
           .bindPopup(`
             <div style="min-width:170px;">
-              <strong>${r.name}</strong><br/>
+              <strong>${esc(r.name)}</strong><br/>
               <span style="font-size:11px;color:#047857;font-weight:600;">${walk.label}</span><br/>
-              <span style="font-size:11px;color:#475569;">${r.hours}</span><br/>
-              <span style="font-size:11px;color:#0f172a;">예상 ¥${r.costJpy.toLocaleString()} · ${r.bookingStatus}</span>
+              <span style="font-size:11px;color:#475569;">${esc(r.hours)}</span><br/>
+              <span style="font-size:11px;color:#0f172a;">예상 ¥${r.costJpy.toLocaleString()} · ${esc(r.bookingStatus)}</span>
             </div>
           `)
           .addTo(mapLayerGroup);
@@ -4469,7 +4825,7 @@
             .sort((a, b) => a.time.localeCompare(b.time))
             .forEach(item => {
               const c = getPlaceCoords(item.placeId);
-              pts.push([c.lat, c.lng]);
+              if(validCoords(c))pts.push([c.lat,c.lng]);
             });
           L.polyline(pts, { color: '#e11d48', weight: 3, opacity: 0.8, dashArray: '6, 6' }).addTo(mapLayerGroup);
         }
@@ -4481,13 +4837,13 @@
         .map(r => ({ ...r, walkInfo: getTravelInfo(state.hotel, r) }))
         .sort((a, b) => a.walkInfo.dist - b.walkInfo.dist);
 
-      listEl.innerHTML = sorted.map(r => `
+      listEl.safeInnerHTML = sorted.map(r => `
         <button type="button" data-focus-lat="${r.lat}" data-focus-lng="${r.lng}" class="map-focus-btn w-full text-left p-2.5 rounded-xl border border-stone-200 hover:border-slate-900 bg-stone-50/50 hover:bg-white transition">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-900 truncate">${r.saved ? '★ ' : ''}${r.name}</span>
-            <span class="text-[11px] font-bold shrink-0 text-slate-800">${TRANSPORT_META[r.walkInfo.mode].name} ${r.walkInfo.minutes}분</span>
+            <span class="text-xs font-bold text-slate-900 truncate">${r.saved ? '★ ' : ''}${esc(r.name)}</span>
+            <span class="text-[11px] font-bold shrink-0 text-slate-800">${TRANSPORT_META[r.walkInfo.mode].name} ${Number.isFinite(r.walkInfo.minutes)?r.walkInfo.minutes+"분":"미확인"}</span>
           </div>
-          <div class="text-[11px] text-slate-500 mt-0.5">${r.category} · ${r.bookingStatus} · ¥${r.costJpy.toLocaleString()}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${esc(r.category)} · ${esc(r.bookingStatus)} · ¥${r.costJpy.toLocaleString()}</div>
         </button>
       `).join('');
     }
@@ -4498,7 +4854,7 @@
       const doneBookings = bookableRests.filter(r => r.bookingStatus === '예약완료').length;
       document.getElementById('bookingProgressText').textContent = `예약완료 ${doneBookings} / 대상 ${bookableRests.length}곳`;
 
-      document.getElementById('bookingTrackerList').innerHTML = bookableRests.map(r => {
+      document.getElementById('bookingTrackerList').safeInnerHTML = bookableRests.map(r => {
         const scheduledInfo = [];
         state.days.forEach(d => {
           d.items.forEach(i => {
@@ -4508,14 +4864,14 @@
         return `
           <div class="p-3 rounded-xl border border-stone-200 flex flex-wrap items-center justify-between gap-2 bg-stone-50/50">
             <div class="min-w-0">
-              <div class="text-xs font-bold text-slate-900">${r.name} ${r.saved ? '<span class="text-amber-600">★</span>' : ''}</div>
+              <div class="text-xs font-bold text-slate-900">${esc(r.name)} ${r.saved ? '<span class="text-amber-600">★</span>' : ''}</div>
               <div class="text-[11px] text-slate-500 mt-0.5">
-                ${r.bookable} · ${scheduledInfo.length > 0 ? '일정: ' + scheduledInfo.join(', ') : '미배치 후보'}
+                ${esc(r.bookable)} · ${scheduledInfo.length > 0 ? '일정: ' + scheduledInfo.join(', ') : '미배치 후보'}
               </div>
             </div>
             <div class="flex items-center gap-2">
-              ${r.bookingUrl ? `<a href="${r.bookingUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100">예약 링크</a>` : ''}
-              <button type="button" data-cycle-rest-status="${r.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${r.bookingStatus}</button>
+              ${actualBookingUrl(r)||getPlaceGoogleMapsUrl(r) ? `<a href="${esc(actualBookingUrl(r)||getPlaceGoogleMapsUrl(r))}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100">${actualBookingUrl(r)?"예약 사이트":"지도 정보"}</a>` : ''}
+              <button type="button" data-cycle-rest-status="${esc(r.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${esc(r.bookingStatus)}</button>
             </div>
           </div>
         `;
@@ -4524,14 +4880,14 @@
       const doneCheck = state.checklist.filter(c => c.done).length;
       document.getElementById('prepProgressText').textContent = `${doneCheck} / ${state.checklist.length} 완료`;
 
-      document.getElementById('prepChecklistContainer').innerHTML = state.checklist.map(c => `
+      document.getElementById('prepChecklistContainer').safeInnerHTML = state.checklist.map(c => `
         <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${c.done ? 'bg-emerald-50/50 border-emerald-200' : 'bg-white border-stone-200'}">
           <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
-            <input type="checkbox" data-toggle-check="${c.id}" ${c.done ? 'checked' : ''} class="rounded text-slate-900" />
-            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-stone-100 text-slate-600 shrink-0">${c.category}</span>
+            <input type="checkbox" data-toggle-check="${esc(c.id)}" ${c.done ? 'checked' : ''} class="rounded text-slate-900" />
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-stone-100 text-slate-600 shrink-0">${esc(c.category)}</span>
             <span class="text-xs ${c.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'} truncate">${c.text}</span>
           </label>
-          <button type="button" data-del-check="${c.id}" class="p-1 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          <button type="button" data-del-check="${esc(c.id)}" class="p-1 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
         </div>
       `).join('');
     }
@@ -4543,12 +4899,13 @@
     }
     function closeModal(id) {
       document.getElementById(id).classList.add('hidden');
+      setTimeout(resumeDeferredCloud,0);
     }
 
     function populateSchedulePlaceSelect(selectedId = '') {
       const sel = document.getElementById('schedPlaceId');
-      sel.innerHTML = `<option value="">직접 입력 (숙소 좌표 기준)</option><option value="hotel">숙소 (${state.hotel.name})</option><option value="airport_fuk">✈ 후쿠오카 공항 (FUK)</option>` +
-        state.restaurants.map(r => `<option value="${r.id}">${r.saved ? '★ ' : ''}${r.name} (${r.area})</option>`).join('');
+      sel.safeInnerHTML = `<option value="">직접 입력 (위치 미확인)</option><option value="hotel">숙소 (${state.hotel.name})</option><option value="airport_fuk">✈ 후쿠오카 공항 (FUK)</option>` +
+        state.restaurants.map(r => `<option value="${esc(r.id)}">${r.saved ? '★ ' : ''}${esc(r.name)} (${esc(r.area)})</option>`).join('')+(state.archivedPlaces||[]).filter(r=>!state.restaurants.some(a=>a.id===r.id)).map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+' (목록 삭제됨)</option>').join('');
       sel.value = selectedId || '';
     }
 
@@ -4561,9 +4918,8 @@
         fltBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow-2xs transition';
         fltSec.classList.remove('hidden');
         document.getElementById('schedCategory').value = '항공편';
-        if (!document.getElementById('schedPlaceId').value || document.getElementById('schedPlaceId').value === 'hotel') {
-          document.getElementById('schedPlaceId').value = 'airport_fuk';
-        }
+        if(document.getElementById('schedPlaceId').value==='hotel')document.getElementById('schedPlaceId').value='';
+        if(!document.getElementById('schedEditId').value){document.getElementById('schedBookingStatus').value='확인 필요';if(document.getElementById('schedTime').value==='18:00')document.getElementById('schedTime').value='';}
       } else {
         genBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition';
         fltBtn.className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-sky-700 transition';
@@ -4665,11 +5021,11 @@
         const inDay = state.days.find(d => d.id === stay.checkInDayId) || state.days[0];
         if (inDay) {
           inDay.items.push({
-            id: `s_stay_in_${stay.id}`,
+            id: `s_stay_in_${esc(stay.id)}`,
             time: stay.checkInTime || '15:00',
             partySize: 'all',
             placeId: stay.id,
-            title: `${stay.name} 체크인 · 짐 보관`,
+            title: `${esc(stay.name)} 체크인 · 짐 보관`,
             category: '숙소',
             transportMode: 'auto',
             bookingStatus: '예약완료',
@@ -4684,11 +5040,11 @@
           const outDay = state.days.find(d => d.id === stay.checkOutDayId);
           if (outDay) {
             outDay.items.push({
-              id: `s_stay_out_${stay.id}`,
+              id: `s_stay_out_${esc(stay.id)}`,
               time: stay.checkOutTime || '11:00',
               partySize: 'all',
               placeId: stay.id,
-              title: `${stay.name} 체크아웃`,
+              title: `${esc(stay.name)} 체크아웃`,
               category: '숙소',
               transportMode: 'auto',
               bookingStatus: '불필요',
@@ -4718,8 +5074,8 @@
       const outSel = document.getElementById('hotelCheckOutDay');
       if (!inSel || !outSel) return;
       const dayOpts = state.days.map(d => `<option value="${d.id}">${d.label}</option>`).join('');
-      inSel.innerHTML = dayOpts;
-      outSel.innerHTML = dayOpts + '<option value="none">체크아웃 미지정</option>';
+      inSel.safeInnerHTML = dayOpts;
+      outSel.safeInnerHTML = dayOpts + '<option value="none">체크아웃 미지정</option>';
       const d1 = state.days[0] ? state.days[0].id : '';
       const dLast = state.days.length >= 2 ? state.days[state.days.length - 1].id : d1;
       inSel.value = selectedInId && state.days.some(d => d.id === selectedInId) ? selectedInId : d1;
@@ -4735,15 +5091,15 @@
         const d = state.days.find(x => x.id === id);
         return d ? d.label : id;
       };
-      listEl.innerHTML = stays.map((s, idx) => `
+      listEl.safeInnerHTML = stays.map((s, idx) => `
         <div class="flex items-center justify-between gap-2 bg-white border border-stone-200 rounded-xl px-3 py-2">
           <div class="min-w-0">
-            <div class="text-xs font-bold text-slate-900 truncate">${idx + 1}. ${s.name}</div>
+            <div class="text-xs font-bold text-slate-900 truncate">${idx + 1}. ${esc(s.name)}</div>
             <div class="text-[11px] text-slate-500">체크인 ${getDayLabel(s.checkInDayId)} ${s.checkInTime || '15:00'} → 체크아웃 ${getDayLabel(s.checkOutDayId)} ${s.checkOutTime || '11:00'}</div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-edit-stay="${s.id}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">수정</button>
-            ${stays.length > 1 ? `<button type="button" data-del-stay="${s.id}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700">삭제</button>` : ''}
+            <button type="button" data-edit-stay="${esc(s.id)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700">수정</button>
+            ${stays.length > 1 ? `<button type="button" data-del-stay="${esc(s.id)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700">삭제</button>` : ''}
           </div>
         </div>
       `).join('');
@@ -4786,19 +5142,11 @@
       return `${String(Math.floor(tot / 60)).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`;
     }
 
-    function parseFlightCodeDetails(rawCode, dirHint = 'outbound') {
-      const cleaned = (rawCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      const m = cleaned.match(/^([A-Z0-9]{2})(\d{1,4})$/);
-      const prefix = m ? m[1] : cleaned.slice(0, 2);
-      const num = m ? parseInt(m[2], 10) : null;
-      const airline = AIRLINE_INFO_DB[prefix] || { name: prefix || '항공편', icnTerminal: '인천 국제선', defaultDepOut: '09:30', defaultDepIn: '17:30' };
-      const isInbound = dirHint === 'inbound';
-      const route = isInbound ? '후쿠오카(FUK) → 인천(ICN)' : '인천(ICN) → 후쿠오카(FUK)';
-      const terminal = isInbound ? `후쿠오카 국제선 → ${airline.icnTerminal}` : `${airline.icnTerminal} → 후쿠오카 국제선`;
-      const depTime = isInbound ? airline.defaultDepIn : airline.defaultDepOut;
-      const arrTime = addMinutesToTimeStr(depTime, 85);
-      const pairedReturn = (m && num !== null) ? `${prefix}${num % 2 === 1 ? num + 1 : num - 1}` : '';
-      return { cleaned, prefix, num, airline, isInbound, route, terminal, depTime, arrTime, pairedReturn };
+    function parseFlightCodeDetails(rawCode,dirHint='outbound') {
+      const cleaned=String(rawCode||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+      const m=cleaned.match(/^([A-Z0-9]{2})(\d{1,4})$/),prefix=m?m[1]:cleaned.slice(0,2);
+      const airline=AIRLINE_INFO_DB[prefix]||{name:prefix||'항공편'};
+      return {cleaned,prefix,airline,isInbound:dirHint==='inbound',valid:!!m,route:'',terminal:'',depTime:'',arrTime:'',pairedReturn:''};
     }
 
     function setFlightDirectionMode(mode) {
@@ -4821,55 +5169,21 @@
       }
     }
 
-    function applyFlightAutoLookup(isReturnLeg = false) {
-      const codeEl = document.getElementById(isReturnLeg ? 'schedReturnFlightNo' : 'schedFlightNo');
-      const dateEl = document.getElementById(isReturnLeg ? 'schedReturnFlightDate' : 'schedFlightDate');
-      const rawCode = (codeEl.value || '').trim();
-      const dateVal = (dateEl.value || '').trim();
-      if (!rawCode) {
-        showToast('편명(예: KE787, LJ261)을 입력해 주세요.');
-        return;
-      }
-      const dir = isReturnLeg ? 'inbound' : (activeFlightDirMode === 'inbound' ? 'inbound' : 'outbound');
-      const info = parseFlightCodeDetails(rawCode, dir);
-      codeEl.value = info.cleaned || rawCode.toUpperCase();
-
-      if (isReturnLeg) {
-        document.getElementById('schedReturnRoute').value = info.route;
-        document.getElementById('schedReturnTerminal').value = info.terminal;
-        if (!document.getElementById('schedReturnDepTime').value) {
-          document.getElementById('schedReturnDepTime').value = info.depTime;
-        }
-        document.getElementById('schedReturnArrTime').value = addMinutesToTimeStr(document.getElementById('schedReturnDepTime').value || info.depTime, 85);
-        const wrap = document.getElementById('returnFlightLiveCheckWrap');
-        wrap.classList.remove('hidden');
-        document.getElementById('returnFlightLookupSummary').textContent = `${info.airline.name} ${info.cleaned} · ${dateVal || '날짜 미지정'} · ${info.terminal}`;
-        document.getElementById('returnFlightGoogleCheckLink').href = `https://www.google.com/search?q=${encodeURIComponent(`${info.cleaned} ${dateVal} flight status`)}`;
-      } else {
-        document.getElementById('schedFlightRoute').value = info.route;
-        document.getElementById('schedFlightTerminal').value = info.terminal;
-        if (!document.getElementById('schedTime').value || document.getElementById('schedTime').value === '18:00') {
-          document.getElementById('schedTime').value = info.depTime;
-        }
-        document.getElementById('schedFlightArrival').value = addMinutesToTimeStr(document.getElementById('schedTime').value || info.depTime, 85);
-        document.getElementById('schedTitle').value = `${dir === 'inbound' ? '입국·귀국' : '출국'} · ${info.airline.name} ${info.cleaned}`;
-        document.getElementById('schedPlaceId').value = 'airport_fuk';
-        document.getElementById('schedBookingStatus').value = '예약완료';
-        const wrap = document.getElementById('flightLiveCheckWrap');
-        wrap.classList.remove('hidden');
-        document.getElementById('flightLookupSummary').textContent = `${info.airline.name} ${info.cleaned} · ${dateVal || '날짜 미지정'} · ${info.terminal}`;
-        document.getElementById('flightGoogleCheckLink').href = `https://www.google.com/search?q=${encodeURIComponent(`${info.cleaned} ${dateVal} flight status`)}`;
-
-        // If round-trip mode and return flight number is blank, auto-suggest paired return flight
-        if (activeFlightDirMode === 'roundtrip' && info.pairedReturn && !document.getElementById('schedReturnFlightNo').value.trim()) {
-          document.getElementById('schedReturnFlightNo').value = info.pairedReturn;
-          applyFlightAutoLookup(true);
-        }
-      }
-      showToast(`${info.airline.name} ${info.cleaned} 노선·터미널·예상 도착시간을 자동 연동했습니다.`);
+    function applyFlightAutoLookup(isReturnLeg=false) {
+      const codeEl=document.getElementById(isReturnLeg?'schedReturnFlightNo':'schedFlightNo');
+      const dateEl=document.getElementById(isReturnLeg?'schedReturnFlightDate':'schedFlightDate');
+      const info=parseFlightCodeDetails(codeEl.value,isReturnLeg?'inbound':activeFlightDirMode);
+      if(!info.valid){showToast('유효한 편명(예: KE787)을 입력해 주세요.');return;}
+      codeEl.value=info.cleaned;
+      const target=isReturnLeg?'returnFlight':'flight';
+      document.getElementById(target+'LiveCheckWrap').classList.remove('hidden');
+      document.getElementById(target+'LookupSummary').textContent=info.airline.name+' '+info.cleaned+' · 실제 시간·공항·터미널 확인 필요';
+      document.getElementById(target+'GoogleCheckLink').href='https://www.google.com/search?q='+encodeURIComponent(info.cleaned+' '+dateEl.value+' flight status');
+      if(!isReturnLeg && (!document.getElementById('schedTitle').value.trim()||document.getElementById('schedTitle').value==='출국 항공편'))document.getElementById('schedTitle').value=(info.isInbound?'입국·귀국':'출국')+' · '+info.airline.name+' '+info.cleaned;
+      showToast('편명 확인 링크를 생성했습니다. 항공권의 시간·공항을 직접 입력하세요.');
     }
 
-    function openScheduleModal(editId = null) {
+    function openScheduleModal(editId = null, preset = null) {
       populateSchedulePlaceSelect();
       document.getElementById('schedEditId').value = editId || '';
       document.getElementById('schedFlightNo').value = '';
@@ -4881,6 +5195,8 @@
       document.getElementById('schedFlightRoute').value = '';
       document.getElementById('schedFlightTerminal').value = '';
       document.getElementById('schedReturnFlightNo').value = '';
+      document.getElementById('schedReturnDepTime').value='';
+      document.getElementById('schedReturnArrTime').value='';
       document.getElementById('schedReturnRoute').value = '';
       document.getElementById('schedReturnTerminal').value = '';
       document.getElementById('flightLiveCheckWrap').classList.add('hidden');
@@ -4924,7 +5240,15 @@
       const sSearch = document.getElementById('schedPlaceSearchInput');
       const sRes = document.getElementById('schedPlaceSearchResults');
       if (sSearch) sSearch.value = '';
-      if (sRes) { sRes.classList.add('hidden'); sRes.innerHTML = ''; }
+      if (sRes) { sRes.classList.add('hidden'); sRes.safeInnerHTML = ''; }
+      if(preset&&!editId){
+        populateSchedulePlaceSelect(preset.placeId||'');
+        document.getElementById('schedTitle').value=preset.title||'';
+        document.getElementById('schedTime').value=preset.time||'18:30';
+        document.getElementById('schedCategory').value=preset.category||'식사';
+        const rest=state.restaurants.find(r=>r.id===preset.placeId);
+        if(rest)document.getElementById('schedBookingStatus').value=rest.bookingStatus;
+      }
       openModal('scheduleModal');
     }
 
@@ -4949,12 +5273,14 @@
           document.getElementById('restLat').value = r.lat;
           document.getElementById('restLng').value = r.lng;
           document.getElementById('restMemo').value = r.memo || '';
+          fillRestaurantExtra(r);
         }
       } else {
         document.getElementById('restModalTitle').textContent = '새 식당 추가';
         document.getElementById('restaurantForm').reset();
-        document.getElementById('restLat').value = state.hotel.lat;
-        document.getElementById('restLng').value = state.hotel.lng;
+        document.getElementById('restLat').value = '';
+        document.getElementById('restLng').value = '';
+        fillRestaurantExtra({});
         document.getElementById('restCost').value = 4000;
         document.getElementById('restParty1').checked = true;
         document.getElementById('restParty2').checked = true;
@@ -4971,22 +5297,22 @@
 
     function getPlaceGoogleMapsUrl(r) {
       if (!r) return 'https://www.google.com/maps';
-      if (r.bookingUrl && /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(r.bookingUrl)) {
-        return r.bookingUrl;
-      }
-      if (isFinite(r.lat) && isFinite(r.lng)) {
+      if(cleanUrl(r.mapsUrl))return cleanUrl(r.mapsUrl);
+      if (r.bookingUrl && isGoogleMapsLink(r.bookingUrl)) return cleanUrl(r.bookingUrl);
+      if (validCoords(r)) {
         return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.name + ' ' + r.lat.toFixed(6) + ',' + r.lng.toFixed(6))}`;
       }
       return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.name)}`;
     }
 
-    function getPlaceDirectionsUrl(r) {
-      const origin = (state && state.hotel && isFinite(state.hotel.lat)) ? `${state.hotel.lat},${state.hotel.lng}` : '';
-      const dest = (isFinite(r.lat) && isFinite(r.lng)) ? `${r.lat},${r.lng}` : encodeURIComponent(r.name);
-      return origin
-        ? `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}`
-        : `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+    function getRouteDirectionsUrl(origin,dest,mode='auto'){
+      const m={walk:'walking',subway:'transit',bus:'transit',taxi:'driving',car:'driving'}[mode];
+      const src=validCoords(origin)?origin.lat+','+origin.lng:'';
+      const dst=validCoords(dest)?dest.lat+','+dest.lng:(dest?.name||'');
+      return 'https://www.google.com/maps/dir/?api=1'+(src?'&origin='+encodeURIComponent(src):'')+'&destination='+encodeURIComponent(dst)+(m?'&travelmode='+m:'');
     }
+    function getPlaceDirectionsUrl(r){return getRouteDirectionsUrl(state.hotel,r,state.transportMode);}
+
 
     let _hoverShowTimer = null;
     let _hoverHideTimer = null;
@@ -5018,7 +5344,7 @@
         ? r.savedLists.map(l => `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900">★ ${l.replace(/</g, '&lt;')}</span>`).join('')
         : '';
 
-      pop.innerHTML = `
+      pop.safeInnerHTML = `
         <div class="space-y-2">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
@@ -5042,7 +5368,7 @@
               <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold transition">구글맵 보기 ↗</a>
               <a href="${dirUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-slate-800 text-[11px] font-semibold transition">길찾기</a>
             </div>
-            <button type="button" data-open-full-detail="${r.id}" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition">상세보기</button>
+            <button type="button" data-open-full-detail="${esc(r.id)}" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition">상세보기</button>
           </div>
         </div>
       `;
@@ -5071,10 +5397,11 @@
       const travel = getTravelInfo(state.hotel, r);
       const mapsUrl = getPlaceGoogleMapsUrl(r);
       const dirUrl = getPlaceDirectionsUrl(r);
-      const hasExtraBookingUrl = r.bookingUrl && !/google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(r.bookingUrl);
+      const reservation=actualBookingUrl(r);
+      const hasExtraBookingUrl=!!reservation;
 
       document.getElementById('placeDetailTitle').textContent = r.name;
-      document.getElementById('placeDetailBadges').innerHTML = `
+      document.getElementById('placeDetailBadges').safeInnerHTML = `
         <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-stone-100 text-slate-700">${(r.category || '').replace(/</g, '&lt;')}</span>
         <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-stone-100 text-slate-700">${(r.area || '').replace(/</g, '&lt;')}</span>
         <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${travel.mode === 'walk' ? 'bg-emerald-50 text-emerald-800' : 'bg-indigo-50 text-indigo-800'}">숙소에서 ${travel.label}</span>
@@ -5082,26 +5409,27 @@
         ${(Array.isArray(r.savedLists) ? r.savedLists : []).map(l => `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-900">★ ${l.replace(/</g, '&lt;')}</span>`).join('')}
       `;
 
-      document.getElementById('placeDetailBody').innerHTML = `
+      document.getElementById('placeDetailBody').safeInnerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-stone-50 rounded-xl p-3 border border-stone-200">
           <div><div class="text-[11px] text-slate-500">영업시간</div><div class="font-semibold text-slate-900 mt-0.5">${(r.hours || '구글지도 확인').replace(/</g, '&lt;')}</div></div>
           <div><div class="text-[11px] text-slate-500">예상 1인 비용 · 예약</div><div class="font-semibold text-slate-900 mt-0.5">${formatCost(r.costJpy)} · ${(r.bookable || '확인 필요').replace(/</g, '&lt;')}</div></div>
           <div><div class="text-[11px] text-slate-500">주류 · 추천 포인트</div><div class="font-semibold text-slate-900 mt-0.5">${(r.drinks || '현장 확인').replace(/</g, '&lt;')}</div></div>
           <div><div class="text-[11px] text-slate-500">평점 · 인원</div><div class="font-semibold text-slate-900 mt-0.5">${(r.rating || '정보').replace(/</g, '&lt;')} · ${(r.partySizes || []).map(p => p + '인').join(', ')}</div></div>
         </div>
+        ${restaurantExtraDetail(r)}
         ${r.memo ? `<div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200/70 text-slate-700 leading-relaxed"><div class="text-[11px] font-bold text-amber-900 mb-1">메모 · 주소</div>${r.memo.replace(/</g, '&lt;')}</div>` : ''}
-        <div class="text-[11px] text-slate-400">좌표: ${isFinite(r.lat) ? r.lat.toFixed(6) : '-'}, ${isFinite(r.lng) ? r.lng.toFixed(6) : '-'}</div>
+        <div class="text-[11px] text-slate-400">좌표: ${validCoords(r)?r.lat.toFixed(6)+", "+r.lng.toFixed(6):"위치 미확인"}</div>
       `;
 
-      document.getElementById('placeDetailActions').innerHTML = `
+      document.getElementById('placeDetailActions').safeInnerHTML = `
         <div class="flex items-center gap-1.5 flex-wrap">
           <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">구글맵 보기 ↗</a>
           <a href="${dirUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">길찾기 ↗</a>
-          ${hasExtraBookingUrl ? `<a href="${r.bookingUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-semibold transition">예약 링크 ↗</a>` : ''}
+          ${hasExtraBookingUrl ? `<a href="${esc(reservation)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-semibold transition">예약 링크 ↗</a>` : ''}
         </div>
         <div class="flex items-center gap-1.5">
-          <button type="button" data-detail-edit-rest="${r.id}" class="px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 transition">수정</button>
-          <button type="button" data-detail-add-sched="${r.id}" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">+ 일정 추가</button>
+          <button type="button" data-detail-edit-rest="${esc(r.id)}" class="px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-slate-700 transition">수정</button>
+          <button type="button" data-detail-add-sched="${esc(r.id)}" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">+ 일정 추가</button>
         </div>
       `;
 
@@ -5199,49 +5527,29 @@
         }
         return;
       }
-      if (target.dataset.toggleShare) {
-        const t = archive.trips.find(x => x.id === target.dataset.toggleShare);
-        if (t) {
-          t.shareEnabled = (t.shareEnabled === false) ? true : false;
-          renderAll();
-          scheduleCloudPush(t.id);
-          showToast(t.shareEnabled ? `'${t.name}' 동행자 공유 링크를 켰습니다.` : `'${t.name}' 공유를 껐습니다. 기존 링크 접근이 차단됩니다.`);
-        }
+      if(target.dataset.toggleShare){
+        const t=archive.trips.find(x=>x.id===target.dataset.toggleShare);
+        if(!t)return;
+        if(!cloudConnected||!cloudUser){showToast('관리자 로그인 및 클라우드 연결 후 공유를 변경하세요.');return;}
+        const msg=t.shareEnabled===true?'공유를 끄시겠습니까? 서버 저장 성공 후 링크 접근이 차단됩니다.':'동행자 링크로 누구나 편집할 수 있습니다. 공유를 켜시겠습니까?';
+        showInPageConfirm(msg, '공유 설정 변경').then(ok=>{
+          if(!ok)return;
+          t.shareEnabled=t.shareEnabled!==true;renderAll();
+          showToast('공유 설정 변경을 클라우드에 저장 중입니다.');
+        });
         return;
       }
-      if (target.dataset.regenShare) {
-        const idx = archive.trips.findIndex(x => x.id === target.dataset.regenShare);
-        if (idx !== -1) {
-          const t = archive.trips[idx];
-          const oldId = t.id;
-          const newId = generateShareKey('trp');
-          t.id = newId;
-          t.shareEnabled = true;
-          if (archive.activeTripId === oldId) archive.activeTripId = newId;
-          if (fbDb && cloudConnected) {
-            fbDb.collection('trips').doc(newId).set(serializeTripForCloud(t)).then(() => {
-              deleteTripFromCloud(oldId);
-            }).catch(() => {});
-          }
-          renderAll(true);
-          copyTextSafe(getTripShareUrl(t));
-          showToast('기존 링크를 무효화하고 새 전용 공유 링크를 복사했습니다.');
+      if(target.dataset.regenShare){const t=archive.trips.find(x=>x.id===target.dataset.regenShare);if(t)rotateShareKey(t);return;}
+      if(target.dataset.copyTripLink){
+        const t=archive.trips.find(x=>x.id===target.dataset.copyTripLink);
+        if(!t)return;
+        if(!cloudConnected||t.shareEnabled!==true||shouldForcePrivate(t)||syncMeta.known[t.id]!==getCloudKey(t)||syncMeta.queue[t.id]?.length||writeBusy){
+          showToast('클라우드 연결 및 공유 설정 저장이 완료된 뒤 복사할 수 있습니다.');return;
         }
+        copyTextSafe(getTripShareUrl(t)).then(ok=>showToast(ok?'동행자 링크를 복사했습니다. 링크 보유자는 편집할 수 있습니다.':'복사하지 못했습니다. 직접 복사해 주세요.'));
         return;
       }
-      if (target.dataset.copyTripLink) {
-        const t = archive.trips.find(x => x.id === target.dataset.copyTripLink);
-        if (t) {
-          if (t.shareEnabled === false) {
-            showToast('현재 비공개 상태입니다. 먼저 공유 스위치를 켜 주세요.');
-            return;
-          }
-          const shareUrl = getTripShareUrl(t);
-          copyTextSafe(shareUrl);
-          showToast(`'${t.name}' 동행자 전용 링크를 복사했습니다 (로그인 불필요·다른 여행 비공개).`);
-        }
-        return;
-      }
+
 
       // Tabs
       if (target.classList.contains('nav-tab')) {
@@ -5396,6 +5704,7 @@
       }
       if (target.dataset.editSched) { openScheduleModal(target.dataset.editSched); return; }
       if (target.dataset.delSched) {
+        if(!backupArchive('일정 삭제 전'))return;
         const day = state.days.find(d => d.id === state.activeDayId);
         if (day) {
           day.items = day.items.filter(i => i.id !== target.dataset.delSched);
@@ -5409,15 +5718,25 @@
       if (target.dataset.editRest) { openRestaurantModal(target.dataset.editRest); return; }
       if (target.dataset.delRest) {
         const id = target.dataset.delRest;
-        state.restaurants = state.restaurants.filter(r => r.id !== id);
-        state.compareIds = state.compareIds.filter(x => x !== id);
-        renderAll();
-        showToast('식당이 목록에서 삭제되었습니다.');
+        const rest=state.restaurants.find(r=>r.id===id);
+        if(!rest)return;
+        showInPageConfirm(`'${rest.name}'을(를) 목록에서 삭제하시겠습니까? 기존 일정은 유지됩니다.`, '식당 삭제').then(ok=>{
+          if(!ok)return;
+          if(!backupArchive('맛집 삭제 전'))return;
+          (state.deletedRestaurantIds ||= []).push(id);
+          state.archivedPlaces ||= [];
+          if(!state.archivedPlaces.some(x=>x.id===id))state.archivedPlaces.push(cloneJson(rest));
+          state.restaurants = state.restaurants.filter(r => r.id !== id);
+          state.compareIds = state.compareIds.filter(x => x !== id);
+          renderAll();
+          showToast('식당이 목록에서 삭제되었습니다.');
+        });
         return;
       }
 
       // Delete checklist
       if (target.dataset.delCheck) {
+        if(!backupArchive('체크리스트 삭제 전'))return;
         state.checklist = state.checklist.filter(c => c.id !== target.dataset.delCheck);
         renderAll();
         return;
@@ -5439,6 +5758,7 @@
           showToast('최소 1개의 숙소는 남겨두어야 합니다.');
           return;
         }
+        if(!backupArchive('숙소 삭제 전'))return;
         state.hotelStays = stays.filter(x => x.id !== target.dataset.delStay);
         syncAllHotelStaysToSchedule();
         renderHotelStaysList();
@@ -5496,15 +5816,14 @@
     }
 
     function isGoogleMapsLink(input) {
-      return /(?:maps\.app\.goo\.gl|goo\.gl\/maps|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)/i.test(input || '');
+      const url=extractFirstUrl(input);if(!url)return false;
+      try{const u=new URL(url);const host=u.hostname.toLowerCase();return host==='maps.app.goo.gl'||(host==='goo.gl'&&u.pathname.startsWith('/maps'))||(/^(?:www\.|maps\.)?google\.(?:com|co\.kr|co\.jp|co\.uk|com\.au|ca|de|fr|it|es|co\.in|com\.tw|com\.hk)$/.test(host)&&(u.pathname.startsWith('/maps')||host.startsWith('maps.')));}catch(_){return false;}
     }
+    function isShortGoogleMapsLink(input){const url=extractFirstUrl(input);if(!isGoogleMapsLink(url))return false;try{const u=new URL(url);return u.hostname==='maps.app.goo.gl'||u.hostname==='goo.gl';}catch(_){return false;}}
 
-    function isShortGoogleMapsLink(input) {
-      return /(?:maps\.app\.goo\.gl|goo\.gl\/maps)\/[A-Za-z0-9_-]+/i.test(input || '');
-    }
 
     function extractFirstUrl(input) {
-      const m = (input || '').match(/https?:\/\/[^\s<>"']+/i);
+      const m = String(input || '').match(/https?:\/\/[^\s<>"']+/i);
       return m ? m[0] : '';
     }
 
@@ -5533,15 +5852,15 @@
       if (!raw) return null;
       const str = raw.replace(/%2C/gi, ',').replace(/%21/gi, '!');
       let m = str.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
-      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
-      m = str.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
-      m = str.match(/[?&](?:q|ll|query|center|destination|sll)=(-?\d+\.\d+),(-?\d+\.\d+)/i);
-      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      if (m) return checkedCoords(m[1],m[2]);
+      m = str.match(/[?&](?:q|query|destination)=(-?\d+\.\d+),(-?\d+\.\d+)/i);
+      if (m) return checkedCoords(m[1],m[2]);
       m = str.match(/\/search\/(-?\d+\.\d+),\+?(-?\d+\.\d+)/i);
-      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      if (m) return checkedCoords(m[1],m[2]);
+      m = str.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (m) return checkedCoords(m[1],m[2]);
       m = str.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
-      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      if (m) return checkedCoords(m[1],m[2]);
       return null;
     }
 
@@ -5605,7 +5924,7 @@
     }
 
     async function resolveGoogleMapsInput(rawInput) {
-      const raw = (rawInput || '').trim();
+      const raw = String(rawInput || '').trim();
       if (!raw) return null;
       const url = extractFirstUrl(raw);
       const nonUrlText = url ? raw.replace(url, '').replace(/[\r\n]+/g, ' ').trim() : '';
@@ -5621,7 +5940,7 @@
 
       // 1) Direct coordinates in pasted text/URL
       const directCoords = parseGoogleMapsCoords(raw);
-      if (directCoords) {
+      if (validCoords(directCoords)) {
         let nm = extractPlaceNameFromMapsUrl(raw) || nonUrlText;
         let addr = `${directCoords.lat.toFixed(5)}, ${directCoords.lng.toFixed(5)}`;
         if (!nm) {
@@ -5639,7 +5958,7 @@
           const coords = parseGoogleMapsCoords(expanded.resolvedUrl) || expanded.bodyCoords;
           const nmFromUrl = extractPlaceNameFromMapsUrl(expanded.resolvedUrl);
           const nm = nonUrlText || nmFromUrl || expanded.htmlTitle || '';
-          if (coords) {
+          if (validCoords(coords)) {
             let finalName = nm;
             let addr = `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`;
             if (!finalName) {
@@ -5834,7 +6153,7 @@
 
       const bar = document.getElementById('savedListFilterBar');
       if (bar) {
-        bar.innerHTML = [
+        bar.safeInnerHTML = [
           `<button type="button" data-saved-list="all" class="saved-list-btn px-3 py-1 rounded-lg text-xs transition ${savedListFilter === 'all' ? 'font-bold bg-amber-400 text-slate-950' : 'font-semibold bg-white/15 hover:bg-white/25 text-white'}">전체 저장 장소</button>`,
           ...allLists.map(l => `<button type="button" data-saved-list="${l.replace(/"/g, '&quot;')}" class="saved-list-btn px-3 py-1 rounded-lg text-xs transition ${savedListFilter === l ? 'font-bold bg-amber-400 text-slate-950' : 'font-semibold bg-white/15 hover:bg-white/25 text-white'}">${l}</button>`)
         ].join('');
@@ -5843,7 +6162,7 @@
       const areaSel = document.getElementById('restAreaFilter');
       if (areaSel) {
         const curVal = areaSel.value;
-        areaSel.innerHTML = `
+        areaSel.safeInnerHTML = `
           <option value="all">모든 권역 / 저장목록</option>
           <option value="하카타 도보권">하카타역 권역</option>
           <option value="텐진·다이묘">텐진·다이묘</option>
@@ -5861,7 +6180,7 @@
         return;
       }
       box.classList.remove('hidden');
-      box.innerHTML = '<div class="text-xs text-slate-500 px-2 py-2">한글·영문·일본어 지도로 숙소 위치를 찾는 중...</div>';
+      box.safeInnerHTML = '<div class="text-xs text-slate-500 px-2 py-2">한글·영문·일본어 지도로 숙소 위치를 찾는 중...</div>';
 
       const queries = buildKoreanSearchVariants(q);
       const biasLat = (state && state.hotel && state.hotel.lat) ? state.hotel.lat : 33.5902;
@@ -5926,11 +6245,11 @@
       </a>`;
 
       if (top.length === 0) {
-        box.innerHTML = `<div class="text-xs text-rose-600 px-2 py-1.5">검색 결과가 없습니다. 지역명을 함께 적거나(예: 도미인 하카타) 아래 구글 지도 링크 붙여넣기를 이용해 주세요.</div>${gmapsFallbackHtml}`;
+        box.safeInnerHTML = `<div class="text-xs text-rose-600 px-2 py-1.5">검색 결과가 없습니다. 지역명을 함께 적거나(예: 도미인 하카타) 아래 구글 지도 링크 붙여넣기를 이용해 주세요.</div>${gmapsFallbackHtml}`;
         return;
       }
 
-      box.innerHTML = top.map((it, idx) => {
+      box.safeInnerHTML = top.map((it, idx) => {
         const safeName = it.name.replace(/"/g, '&quot;').replace(/</g, '&lt;');
         const safeAddr = it.addr.replace(/"/g, '&quot;').replace(/</g, '&lt;');
         return `<button type="button" data-pick-hotel-idx="${idx}" data-pick-name="${safeName}" data-pick-addr="${safeAddr}" data-pick-lat="${it.lat}" data-pick-lng="${it.lng}" class="hotel-pick-result w-full text-left px-3 py-2 rounded-xl bg-stone-50 hover:bg-sky-50 border border-stone-200 hover:border-sky-300 transition">
@@ -5986,15 +6305,16 @@
         return;
       }
       box.classList.remove('hidden');
-      box.innerHTML = isShortGoogleMapsLink(q)
+      box.safeInnerHTML = isShortGoogleMapsLink(q)
         ? '<div class="text-xs text-sky-700 px-2 py-1.5">구글 지도 짧은 공유 링크를 해석해 좌표를 찾는 중...</div>'
         : '<div class="text-xs text-slate-500 px-2 py-1.5">한글·영문·일본어 지도로 장소를 찾는 중...</div>';
-      const top = await searchPlacesMultilingual(q, false);
+      const tripAtSearch=archive.activeTripId;const top = await searchPlacesMultilingual(q, false);
+      if(tripAtSearch!==archive.activeTripId || document.getElementById('schedPlaceSearchInput').value.trim()!==q)return;
 
       // Handle unresolved short share link with direct open + quick register helper
       if (top.length === 1 && top[0]._shortLinkUnresolved) {
         const safeUrl = top[0].mapsUrl.replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        box.innerHTML = `<div class="p-2.5 rounded-lg bg-white border border-amber-300 space-y-2">
+        box.safeInnerHTML = `<div class="p-2.5 rounded-lg bg-white border border-amber-300 space-y-2">
           <div class="text-[11px] font-semibold text-amber-900">구글 짧은 공유 링크(maps.app.goo.gl)의 좌표를 외부 서버에서 바로 읽지 못했습니다.</div>
           <div class="flex flex-wrap gap-1.5">
             <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold transition">
@@ -6016,10 +6336,10 @@
         <span class="text-[10px] text-amber-700">주소창 URL 복사→붙여넣기</span>
       </a>`;
       if (top.length === 0) {
-        box.innerHTML = `<div class="text-xs text-rose-600 px-2 py-1">검색 결과가 없습니다. 장소 이름을 입력하거나 구글 지도 주소창 링크를 붙여넣어 보세요.</div>${gmapsFallback}`;
+        box.safeInnerHTML = `<div class="text-xs text-rose-600 px-2 py-1">검색 결과가 없습니다. 장소 이름을 입력하거나 구글 지도 주소창 링크를 붙여넣어 보세요.</div>${gmapsFallback}`;
         return;
       }
-      box.innerHTML = top.map((it, idx) => {
+      box.safeInnerHTML = top.map((it, idx) => {
         const safeName = (it.name || '장소').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         const safeAddr = (it.addr || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         const safeMapsUrl = (it.mapsUrl || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -6030,45 +6350,24 @@
       }).join('') + gmapsFallback;
     }
 
-    function autoRegisterSearchedPlace(name, addr, lat, lng, listName = '일정 검색 추가', catOverride = null, mapsUrlOverride = '') {
-      const existing = state.restaurants.find(r =>
-        r.name.toLowerCase() === name.toLowerCase() ||
-        (Math.abs(r.lat - lat) < 0.00025 && Math.abs(r.lng - lng) < 0.00025)
-      );
-      if (existing) {
-        if (!Array.isArray(existing.savedLists)) existing.savedLists = [];
-        if (listName && !existing.savedLists.includes(listName)) existing.savedLists.push(listName);
-        if (mapsUrlOverride && (!existing.bookingUrl || existing.bookingUrl.includes('google.com/maps/search'))) {
-          existing.bookingUrl = mapsUrlOverride;
-        }
-        existing.saved = true;
-        return existing;
+    function autoRegisterSearchedPlace(name,addr,lat,lng,listName='일정 검색 추가',catOverride=null,mapsUrlOverride='') {
+      const coords=validCoords({lat,lng})?{lat,lng}:{lat:null,lng:null};
+      const title=String(name||'구글 지도 장소 (이름 확인 필요)').trim();
+      const url=cleanUrl(mapsUrlOverride);
+      const existing=state.restaurants.find(r=>samePlace(r,{name:title,...coords,mapsUrl:url}));
+      if(existing){
+        existing.savedLists ||= [];if(listName&&!existing.savedLists.includes(listName))existing.savedLists.push(listName);
+        if(url)existing.mapsUrl=url;
+        if(validCoords(coords)&&!validCoords(existing)){Object.assign(existing,coords,{locationUnverified:false});}
+        existing.saved=true;return existing;
       }
-      const distFromHotel = getDistanceMeters(state.hotel.lat, state.hotel.lng, lat, lng);
-      const areaGuess = distFromHotel <= 1400 ? '하카타 도보권' : '기타 권역';
-      const newRest = {
-        id: 'r_auto_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-        name,
-        category: catOverride || '저장한 맛집·쇼핑',
-        area: areaGuess,
-        saved: true,
-        savedLists: listName ? [listName] : ['일정 검색 추가'],
-        rating: '검색 등록',
-        hours: '영업시간 확인 필요',
-        openStart: 11,
-        openEnd: 22,
-        bookable: '확인 필요',
-        bookingStatus: '확인 필요',
-        bookingUrl: mapsUrlOverride || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`,
-        costJpy: 0,
-        drinks: '현장 확인',
-        partySizes: ['1', '2', '4'],
-        lat,
-        lng,
-        memo: addr || '검색으로 자동 등록된 장소'
-      };
-      state.restaurants.unshift(newRest);
-      return newRest;
+      const newRest={id:generateShareKey('r_auto'),name:title,category:catOverride||'저장한 맛집·쇼핑',
+        area:validCoords(coords)&&getDistanceMeters(state.hotel.lat,state.hotel.lng,lat,lng)<=1400?'하카타 도보권':'기타 권역',
+        saved:true,savedLists:listName?[listName]:[],rating:'검색 등록',hours:'영업시간 확인 필요',
+        openStart:null,openEnd:null,bookable:'확인 필요',bookingStatus:'확인 필요',bookingUrl:url,mapsUrl:url||'',
+        reservationUrl:'',costJpy:0,drinks:'현장 확인',partySizes:['1','2','4'],...coords,
+        locationUnverified:!validCoords(coords),memo:addr||'검색 등록 장소 (정보 확인 필요)'};
+      state.restaurants.unshift(newRest);return newRest;
     }
 
     document.getElementById('schedPlaceSearchBtn').addEventListener('click', searchSchedulePlace);
@@ -6088,9 +6387,7 @@
       if (quickBtn) {
         const linkUrl = quickBtn.dataset.quickLinkUrl || '';
         const titleVal = (document.getElementById('schedTitle').value || '').trim() || '구글 지도 저장 장소';
-        const baseLat = (state && state.hotel && state.hotel.lat) ? state.hotel.lat : 33.5902;
-        const baseLng = (state && state.hotel && state.hotel.lng) ? state.hotel.lng : 130.4207;
-        const reg = autoRegisterSearchedPlace(titleVal, `구글 지도 링크 연동 (${linkUrl})`, baseLat, baseLng, '일정 검색 추가', null, linkUrl);
+        const reg = autoRegisterSearchedPlace(titleVal, `구글 지도 링크 연동 (${linkUrl}) · 위치 미확인`, null, null, '일정 검색 추가', null, linkUrl);
         populateSchedulePlaceSelect(reg.id);
         document.getElementById('schedTitle').value = reg.name;
         if (!document.getElementById('schedMemo').value.trim()) {
@@ -6098,7 +6395,7 @@
         }
         document.getElementById('schedPlaceSearchResults').classList.add('hidden');
         syncDynamicSavedListFilters();
-        showToast(`'${reg.name}'에 구글 지도 링크를 연동했습니다.`);
+        showToast(`'${reg.name}'에 구글 지도 링크를 등록했습니다. 좌표는 미확인 상태입니다.`);
         return;
       }
       const btn = e.target.closest('.sched-pick-result');
@@ -6131,32 +6428,16 @@
     document.getElementById('openImportMapsModalBtn').addEventListener('click', openImportMapsModal);
     document.getElementById('openImportMapsModalBtn2').addEventListener('click', openImportMapsModal);
 
-    document.getElementById('importMapsCsvInput').addEventListener('change', e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (!document.getElementById('importListNameInput').value.trim()) {
-        document.getElementById('importListNameInput').value = file.name.replace(/\.csv$/i, '');
-      }
-      const reader = new FileReader();
-      reader.onload = ev => {
-        const lines = String(ev.target.result || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        const extracted = [];
-        lines.forEach((line, idx) => {
-          if (idx === 0 && /title|제목|name|url/i.test(line)) return;
-          const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
-          const urlCol = cols.find(c => /^https?:\/\//i.test(c));
-          const titleCol = cols[0] || '';
-          if (urlCol && parseGoogleMapsCoords(urlCol)) extracted.push(urlCol);
-          else if (titleCol) extracted.push(titleCol);
+    document.getElementById('importMapsCsvInput').addEventListener('change', async e=>{
+      const file=e.target.files[0];if(!file)return;
+      if(!document.getElementById('importListNameInput').value.trim())document.getElementById('importListNameInput').value=file.name.replace(/\.csv$/i,'');
+      try{const rows=parseCSV(await file.text());const entries=[];
+        rows.forEach((cols,i)=>{if(i===0&&cols.some(c=>/^(title|제목|name|url|이름|장소명)$/i.test(c.trim())))return;
+          const url=cols.find(c=>/^https?:\/\//i.test(c.trim()));const title=cols[0]?.trim()||'';
+          if(url)entries.push((title&&!/^https?:/i.test(title)?title+' ':'')+url);else if(title)entries.push(title);
         });
-        if (extracted.length > 0) {
-          document.getElementById('importListTextarea').value = extracted.join('\n');
-          showToast(`CSV에서 ${extracted.length}개 장소를 불러왔습니다. 아래 연동 버튼을 누르세요.`);
-        } else {
-          showToast('CSV에서 장소 이름을 찾지 못했습니다.');
-        }
-      };
-      reader.readAsText(file);
+        document.getElementById('importListTextarea').value=entries.join('\n');showToast('CSV에서 '+entries.length+'개 항목을 읽었습니다.');
+      }catch(_){showToast('CSV 형식을 확인하세요. 기존 목록은 유지됩니다.');}
     });
 
     document.getElementById('runImportMapsListBtn').addEventListener('click', async () => {
@@ -6176,26 +6457,24 @@
       btn.disabled = true;
       prog.classList.remove('hidden');
 
-      let added = 0;
-      let failed = 0;
+      let added=0,failed=0;const importTrip=archive.activeTripId;
+      if(!backupArchive('구글지도 일괄 등록 전')){btn.disabled=false;return;}
       for (let i = 0; i < lines.length; i++) {
+        if(archive.activeTripId!==importTrip){showToast('여행이 변경되어 등록을 중단했습니다.');break;}
         const line = lines[i];
         prog.textContent = `좌표 검색 및 연동 중... (${i + 1} / ${lines.length}) : ${line.slice(0, 32)}`;
-        const matches = await searchPlacesMultilingual(line, false);
-        if (matches.length > 0) {
-          const top = matches[0];
-          const displayName = /^https?:\/\//i.test(line) ? top.name : (line.length <= 40 ? line : top.name);
-          autoRegisterSearchedPlace(displayName, top.addr, top.lat, top.lng, listName, catVal);
-          added++;
-        } else {
-          failed++;
-        }
+        try {const matches=await searchPlacesMultilingual(line,false);if(archive.activeTripId!==importTrip)break;
+          const top=matches[0],url=extractFirstUrl(line)||top?.mapsUrl||'';
+          if(top&&validCoords(top)){autoRegisterSearchedPlace(top.name,top.addr,top.lat,top.lng,listName,catVal,top.mapsUrl||url);added++;}
+          else if(url&&isGoogleMapsLink(url)){autoRegisterSearchedPlace(line.replace(url,'').trim()||'구글 지도 장소 (이름 확인 필요)', '위치 미확인',null,null,listName,catVal,url);added++;failed++;}
+          else failed++;
+        }catch(_){failed++;}
       }
       btn.disabled = false;
       savedListFilter = listName;
       closeModal('importMapsListModal');
       renderAll();
-      showToast(`'${listName}' 목록에 ${added}곳을 연동했습니다${failed > 0 ? ` (좌표 미확인 ${failed}곳 제외)` : ''}.`);
+      showToast(`'${listName}' 목록에 ${added}곳을 연동했습니다${failed > 0 ? ` (좌표 미확인 또는 미등록 ${failed}곳)` : ''}.`);
     });
 
     document.getElementById('addMidTripHotelBtn').addEventListener('click', () => {
@@ -6232,18 +6511,16 @@
     });
     document.getElementById('openDataModalBtn').addEventListener('click', () => {
       document.getElementById('jpyRateInput').value = state.jpyRate;
-      openModal('dataModal');
+      updateRecoveryMenu();openModal('dataModal');
     });
 
     document.getElementById('schedModeGeneralBtn').addEventListener('click', () => setScheduleFlightMode(false));
     document.getElementById('schedModeFlightBtn').addEventListener('click', () => {
       setScheduleFlightMode(true);
       if (!document.getElementById('schedTitle').value.trim()) {
-        document.getElementById('schedTitle').value = '후쿠오카 출국 항공편';
+        document.getElementById('schedTitle').value = '출국 항공편';
       }
-      if (document.getElementById('schedBookingStatus').value === '예약필요') {
-        document.getElementById('schedBookingStatus').value = '예약완료';
-      }
+      document.getElementById('schedBookingStatus').value = '확인 필요';
     });
     document.getElementById('schedCategory').addEventListener('change', e => {
       setScheduleFlightMode(e.target.value === '항공편');
@@ -6265,16 +6542,8 @@
     document.getElementById('schedReturnFlightDate').addEventListener('change', () => {
       if (document.getElementById('schedReturnFlightNo').value.trim()) applyFlightAutoLookup(true);
     });
-    document.getElementById('schedTime').addEventListener('change', () => {
-      if (document.getElementById('schedCategory').value === '항공편' && document.getElementById('schedTime').value) {
-        document.getElementById('schedFlightArrival').value = addMinutesToTimeStr(document.getElementById('schedTime').value, 85);
-      }
-    });
-    document.getElementById('schedReturnDepTime').addEventListener('change', () => {
-      if (document.getElementById('schedReturnDepTime').value) {
-        document.getElementById('schedReturnArrTime').value = addMinutesToTimeStr(document.getElementById('schedReturnDepTime').value, 85);
-      }
-    });
+    // Departure-time edits never overwrite the user-confirmed arrival time.
+
 
     document.getElementById('editTripDatesBtn').addEventListener('click', () => {
       const activeTrip = getActiveTrip();
@@ -6299,7 +6568,7 @@
     document.getElementById('fitAllMarkersBtn').addEventListener('click', () => {
       if (leafletMap) {
         const bounds = L.latLngBounds([[state.hotel.lat, state.hotel.lng]]);
-        state.restaurants.forEach(r => bounds.extend([r.lat, r.lng]));
+        state.restaurants.filter(validCoords).forEach(r => bounds.extend([r.lat, r.lng]));
         leafletMap.fitBounds(bounds, { padding: [30, 30] });
       }
     });
@@ -6330,11 +6599,13 @@
       if (!titleVal && isFlight) {
         titleVal = `${primaryDir === 'inbound' ? '입국·귀국' : '출국'} · ${fNo || '항공편'}`;
       }
+      if(isFlight&&fDate&&!state.days.some(d=>d.dateStr===fDate)){showToast('항공편 날짜가 여행 기간 밖입니다. 여행 날짜를 먼저 확인하세요.');return;}
+      if(isFlight&&activeFlightDirMode==='roundtrip'){const d=document.getElementById('schedReturnFlightDate').value;if(!state.days.some(x=>x.dateStr===d)||!document.getElementById('schedReturnDepTime').value||!document.getElementById('schedReturnFlightNo').value.trim()){showToast('왕복 항공편의 귀국 날짜·편명·출발 시간을 입력하세요.');return;}}
       const payload = {
-        id: editId || 's_' + Date.now(),
+        id: editId || generateShareKey('s'),
         time: document.getElementById('schedTime').value,
         partySize: isFlight ? 'all' : document.getElementById('schedParty').value,
-        placeId: document.getElementById('schedPlaceId').value || (isFlight ? 'airport_fuk' : 'hotel'),
+        placeId: document.getElementById('schedPlaceId').value || (isFlight && /FUK|후쿠오카/i.test(fRoute) ? 'airport_fuk' : ''),
         title: titleVal,
         category: isFlight ? '항공편' : catVal,
         transportMode: document.getElementById('schedTransport').value,
@@ -6345,37 +6616,38 @@
 
       if (editId) {
         const idx = day.items.findIndex(i => i.id === editId);
-        if (idx >= 0) day.items[idx] = payload;
+        if (idx >= 0){const old=day.items[idx];const dest=isFlight&&fDate?state.days.find(d=>d.dateStr===fDate):day;if(dest&&dest.id!==day.id){day.items.splice(idx,1);dest.items.push({...old,...payload});}else day.items[idx]={...old,...payload};}
       } else if (isFlight && activeFlightDirMode === 'roundtrip') {
-        const day1 = state.days[0] || day;
+        const day1 = state.days.find(d=>d.dateStr===fDate)||state.days[0]||day;
         day1.items.push(payload);
         day1.items.sort((a, b) => a.time.localeCompare(b.time));
 
         const rNo = document.getElementById('schedReturnFlightNo').value.trim().toUpperCase();
         const rDate = document.getElementById('schedReturnFlightDate').value.trim();
-        const rDep = document.getElementById('schedReturnDepTime').value || '17:30';
-        const rArr = document.getElementById('schedReturnArrTime').value || addMinutesToTimeStr(rDep, 85);
-        const rRoute = document.getElementById('schedReturnRoute').value.trim() || '후쿠오카(FUK) → 인천(ICN)';
+        const rDep = document.getElementById('schedReturnDepTime').value;
+        const rArr = document.getElementById('schedReturnArrTime').value;
+        const rRoute = document.getElementById('schedReturnRoute').value.trim();
         const rTerm = document.getElementById('schedReturnTerminal').value.trim();
-        if (rNo || rRoute) {
+        if ((rNo || rRoute) && rDep) {
           const rInfo = parseFlightCodeDetails(rNo, 'inbound');
-          const lastDay = state.days[state.days.length - 1] || day;
+          const lastDay = state.days.find(d=>d.dateStr===rDate)||state.days[state.days.length - 1]||day;
           lastDay.items.push({
             id: 's_ret_' + (Date.now() + 1),
             time: rDep,
             partySize: 'all',
-            placeId: 'airport_fuk',
+            placeId: /FUK|후쿠오카/i.test(rRoute)?'airport_fuk':'',
             title: `입국·귀국 · ${rNo ? rInfo.airline.name + ' ' + rNo : '귀국 항공편'}`,
             category: '항공편',
             transportMode: 'auto',
-            bookingStatus: '예약완료',
+            bookingStatus: '확인 필요',
             memo: document.getElementById('schedMemo').value.trim(),
-            flightInfo: { direction: 'inbound', date: rDate, flightNo: rNo, arrival: rArr, route: rRoute, terminal: rTerm || rInfo.terminal }
+            flightInfo: { direction: 'inbound', date: rDate, flightNo: rNo, arrival: rArr, route: rRoute, terminal: rTerm }
           });
           lastDay.items.sort((a, b) => a.time.localeCompare(b.time));
         }
       } else {
-        day.items.push(payload);
+        const targetDay=isFlight&&fDate?state.days.find(d=>d.dateStr===fDate)||day:day;
+        targetDay.items.push(payload);
       }
       closeModal('scheduleModal');
       renderAll();
@@ -6390,28 +6662,34 @@
       if (document.getElementById('restParty2').checked) parties.push('2');
       if (document.getElementById('restParty4').checked) parties.push('4');
 
+      const prior=state.restaurants.find(r=>r.id===editId);
+      const latRaw=document.getElementById('restLat').value.trim(),lngRaw=document.getElementById('restLng').value.trim();
+      const coords={lat:latRaw?Number(latRaw):null,lng:lngRaw?Number(lngRaw):null};
+      if((latRaw||lngRaw)&&!validCoords(coords)){showToast('위도와 경도를 모두 올바르게 입력하거나 둘 다 비워두세요.');return;}
       const payload = {
-        id: editId || 'r_' + Date.now(),
+        ...cloneJson(prior||{}),
+        id: editId || generateShareKey('r'),
         name: document.getElementById('restName').value.trim(),
         category: document.getElementById('restCategory').value,
         area: document.getElementById('restArea').value,
         saved: true,
         savedLists: editId ? ((state.restaurants.find(x => x.id === editId)?.savedLists) || ['직접 등록']) : ['직접 등록'],
-        rating: '직접 등록',
-        hours: document.getElementById('restHours').value.trim() || '11:00-22:00',
-        openStart: 11,
-        openEnd: 22,
+        rating: prior?.rating||'확인 필요',
+        hours: document.getElementById('restHours').value.trim() || '영업시간 확인 필요',
+        ...(prior&&prior.hours===document.getElementById('restHours').value.trim()?{openStart:prior.openStart??null,openEnd:prior.openEnd??null}:parseOpeningHours(document.getElementById('restHours').value.trim())),
         bookable: document.getElementById('restBookable').value,
         bookingStatus: document.getElementById('restBookingStatus').value,
-        bookingUrl: document.getElementById('restBookingUrl').value.trim(),
+        bookingUrl: cleanUrl(document.getElementById('restBookingUrl').value.trim()),
+        ...readRestaurantExtra(),
         costJpy: Math.max(0, parseInt(document.getElementById('restCost').value, 10) || 0),
-        drinks: document.getElementById('restDrinks').value.trim() || '생맥주, 하이볼',
+        drinks: document.getElementById('restDrinks').value.trim() || '확인 필요',
         partySizes: parties.length > 0 ? parties : ['1', '2'],
-        lat: parseFloat(document.getElementById('restLat').value) || state.hotel.lat,
-        lng: parseFloat(document.getElementById('restLng').value) || state.hotel.lng,
+        lat: coords.lat, lng:coords.lng, locationUnverified:!validCoords(coords),
         memo: document.getElementById('restMemo').value.trim()
       };
 
+      const dup=state.restaurants.find(r=>r.id!==editId&&samePlace(r,payload));
+      if(dup){showToast('이미 등록된 장소입니다. 기존 장소의 수정 버튼을 이용하세요.');return;}
       if (editId) {
         const idx = state.restaurants.findIndex(r => r.id === editId);
         if (idx >= 0) state.restaurants[idx] = { ...state.restaurants[idx], ...payload };
@@ -6439,6 +6717,10 @@
         checkOutTime: document.getElementById('hotelCheckOutTime').value || '11:00'
       };
 
+      if(!validCoords(stayObj)){showToast('숙소 위치를 정확하게 지정해 주세요.');return;}
+      const inIdx=state.days.findIndex(d=>d.id===stayObj.checkInDayId),outIdx=state.days.findIndex(d=>d.id===stayObj.checkOutDayId);
+      if(inIdx<0||(stayObj.checkOutDayId!=='none'&&(outIdx<inIdx))){showToast('체크아웃 날짜는 체크인 날짜 이후여야 합니다.');return;}
+      if(!backupArchive('숙소 변경 전'))return;
       if (editId) {
         const idx = stays.findIndex(x => x.id === editId);
         if (idx >= 0) stays[idx] = stayObj;
@@ -6524,24 +6806,11 @@
       }
     });
 
-    function copyTextSafe(text) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).catch(() => {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          document.body.appendChild(ta);
-          ta.select();
-          try { document.execCommand('copy'); } catch (e) {}
-          document.body.removeChild(ta);
-        });
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch (e) {}
-        document.body.removeChild(ta);
-      }
+    async function copyTextSafe(text) {
+      try {if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return true;}}catch(_){}
+      const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();
+      let ok=false;try{ok=document.execCommand('copy');}catch(_){}ta.remove();
+      if(!ok)await showInPagePrompt('아래 공유 링크를 길게 눌러 복사하세요.',text,'공유 링크 복사');return ok;
     }
 
     function updateTripDatePreview() {
@@ -6550,7 +6819,9 @@
       const prevEl = document.getElementById('tripDatePreviewText');
       if (!prevEl) return;
       if (s && e) {
-        prevEl.textContent = '자동 생성 일정: ' + formatTripDateRangeText(s, e);
+        const trip=archive.trips.find(t=>t.id===document.getElementById('tripEditId').value);
+        const outside=trip?.data.days.filter(d=>d.dateStr&&(d.dateStr<s||d.dateStr>e)&&d.items.length).length||0;
+        prevEl.textContent = '자동 생성 일정: ' + formatTripDateRangeText(s, e)+(outside?' · '+outside+'일 일정은 보관함으로 이동':'');
       } else {
         prevEl.textContent = '출발일과 귀국일을 선택하면 날짜·요일별 일정 탭이 자동 생성됩니다.';
       }
@@ -6597,14 +6868,10 @@
     document.getElementById('openNewTripModalBtn').addEventListener('click', () => openTripModal(null));
     document.getElementById('hubBackupBtn').addEventListener('click', () => {
       document.getElementById('jpyRateInput').value = state ? state.jpyRate : 920;
-      openModal('dataModal');
+      updateRecoveryMenu();openModal('dataModal');
     });
-    document.getElementById('hubResetTripsBtn').addEventListener('click', () => {
-      archive = createDefaultArchive();
-      state = getActiveTrip().data;
-      renderAll();
-      showToast('기본 여행 목록으로 복원되었습니다.');
-    });
+    document.getElementById('hubResetTripsBtn').addEventListener('click',restoreDefaultsSafely);
+
     document.getElementById('backToHubBtn').addEventListener('click', () => {
       archive.screen = 'hub';
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -6622,7 +6889,7 @@
       if (window.lucide) lucide.createIcons();
     });
 
-    document.getElementById('tripForm').addEventListener('submit', e => {
+    document.getElementById('tripForm').addEventListener('submit', async e => {
       e.preventDefault();
       const editId = document.getElementById('tripEditId').value;
       const tags = document.getElementById('tripTagsInput').value
@@ -6634,9 +6901,11 @@
       const endDate = document.getElementById('tripEndDateInput').value;
       const formattedRange = formatTripDateRangeText(startDate, endDate);
 
+      if(!startDate||!endDate||endDate<startDate||((parseIsoDateLocal(endDate)-parseIsoDateLocal(startDate))/86400000)>365){showToast('여행 기간은 시작일 이후, 최대 366일로 지정하세요.');return;}
       if (editId) {
         const t = archive.trips.find(x => x.id === editId);
         if (t) {
+          if((t.startDate!==startDate||t.endDate!==endDate)){if(!(await showInPageConfirm('날짜를 변경합니다. 범위 밖 기존 일정은 보관함으로 이동하며, 다시 해당 날짜를 포함하면 자동 복원됩니다. 계속하시겠습니까?','여행 날짜 변경'))||!backupArchive('여행 날짜 변경 전'))return;}
           t.name = document.getElementById('tripNameInput').value.trim();
           t.status = document.getElementById('tripStatusInput').value;
           t.startDate = startDate;
@@ -6654,7 +6923,8 @@
         const tmpl = document.getElementById('tripTemplateInput').value;
         const newTrip = {
           id: generateShareKey('trp'),
-          shareEnabled: true,
+          cloudKey:generateShareKey('share'),
+          shareEnabled: false,
           createdAt: Date.now(),
           name: document.getElementById('tripNameInput').value.trim(),
           status: document.getElementById('tripStatusInput').value,
@@ -6675,73 +6945,36 @@
       }
     });
 
-    document.getElementById('confirmDeleteTripBtn').addEventListener('click', () => {
-      if (!pendingDeleteTripId) return;
-      if (archive.trips.length <= 1) {
-        closeModal('deleteConfirmModal');
-        showToast('최소 1개의 여행은 남겨두어야 합니다. 새 여행을 먼저 추가해 주세요.');
-        return;
-      }
-      const removed = archive.trips.find(t => t.id === pendingDeleteTripId);
-      const deletedId = pendingDeleteTripId;
-      archive.trips = archive.trips.filter(t => t.id !== deletedId);
-      deleteTripFromCloud(deletedId);
-      if (archive.activeTripId === deletedId) {
-        archive.activeTripId = archive.trips[0].id;
-      }
-      pendingDeleteTripId = null;
-      closeModal('deleteConfirmModal');
-      renderAll();
-      showToast(`'${removed ? removed.name : '선택한'}' 여행을 삭제했습니다.`);
+    document.getElementById('confirmDeleteTripBtn').addEventListener('click',async()=>{
+      if(!pendingDeleteTripId)return;
+      if(archive.trips.length<=1){closeModal('deleteConfirmModal');showToast('최소 1개의 여행은 남겨두어야 합니다.');return;}
+      const removed=archive.trips.find(t=>t.id===pendingDeleteTripId);if(!removed)return;
+      if(!backupArchive('여행 삭제 전'))return;
+      if(writeBusy){showToast('저장이 완료된 후 삭제하세요.');return;}
+      if(!await deleteCloudTripConfirmed(removed))return;
+      archive.trips=archive.trips.filter(t=>t.id!==removed.id);
+      delete syncMeta.queue[removed.id];delete syncMeta.known[removed.id];saveSyncMeta();
+      if(archive.activeTripId===removed.id)archive.activeTripId=archive.trips[0].id;
+      pendingDeleteTripId=null;closeModal('deleteConfirmModal');renderAll();showToast('여행을 삭제했습니다. 자동 복구 백업을 보관했습니다.');
     });
 
-    document.getElementById('exportJsonBtn').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'yujin_all_trips_backup.json';
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('전체 여행 아카이브 JSON 파일을 다운로드했습니다.');
+    document.getElementById('exportJsonBtn').addEventListener('click',()=>{downloadArchive(archive,'yujin_all_trips_backup_'+new Date().toISOString().slice(0,10)+'.json');showToast('전체 여행 JSON 백업을 내려받았습니다.');});
+    document.getElementById('importJsonInput').addEventListener('change',async e=>{
+      const file=e.target.files[0];e.target.value='';if(!file)return;
+      try{const parsed=JSON.parse(await file.text());
+        if(Array.isArray(parsed?.trips))backupAndMergeImport(parsed,'JSON 복원 전');
+        else if(parsed?.hotel&&Array.isArray(parsed.restaurants)){const t=cloneJson(getActiveTrip());t.data=parsed;backupAndMergeImport({trips:[t],activeTripId:t.id},'현재 여행 복원 전');}
+        else showToast('올바른 여행 백업 JSON 형식이 아닙니다.');
+      }catch(_){showToast('JSON 파일 오류: 기존 여행은 유지됩니다.');}
     });
-
-    document.getElementById('importJsonInput').addEventListener('change', e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const parsed = JSON.parse(ev.target.result);
-          if (parsed && Array.isArray(parsed.trips) && parsed.trips.length > 0) {
-            archive = parsed;
-            state = getActiveTrip().data;
-            closeModal('dataModal');
-            renderAll();
-            showToast('전체 여행 백업 데이터를 불러왔습니다.');
-          } else if (parsed && parsed.hotel && Array.isArray(parsed.restaurants)) {
-            const activeTrip = getActiveTrip();
-            if (activeTrip) activeTrip.data = parsed;
-            state = parsed;
-            closeModal('dataModal');
-            renderAll();
-            showToast('현재 여행에 백업 데이터를 불러왔습니다.');
-          } else {
-            showToast('올바른 여행 계획 JSON 형식이 아닙니다.');
-          }
-        } catch (err) {
-          showToast('JSON 파일을 읽는 중 오류가 발생했습니다.');
-        }
-      };
-      reader.readAsText(file);
+    document.getElementById('resetDefaultBtn').addEventListener('click',restoreDefaultsSafely);
+    document.getElementById('restoreSnapshotBtn').addEventListener('click',()=>{
+      const b=storageRead(BACKUP_KEY,[]).find(x=>x.id===document.getElementById('recoverySnapshotSelect').value);
+      if(b)backupAndMergeImport(b.archive,'자동 백업 복원 전');else showToast('먼저 자동 백업을 선택하세요.');
     });
-
-    document.getElementById('resetDefaultBtn').addEventListener('click', () => {
-      archive = createDefaultArchive();
-      state = getActiveTrip().data;
-      closeModal('dataModal');
-      renderAll();
-      showToast('초기 통합 여행 데이터로 복원되었습니다.');
+    document.getElementById('downloadSnapshotBtn').addEventListener('click',()=>{
+      const b=storageRead(BACKUP_KEY,[]).find(x=>x.id===document.getElementById('recoverySnapshotSelect').value);
+      if(b)downloadArchive(b.archive,'travel_recovery_'+b.at.slice(0,10)+'.json');else showToast('먼저 자동 백업을 선택하세요.');
     });
 
     document.getElementById('adminAuthBtn').addEventListener('click', () => {
@@ -6770,6 +7003,132 @@
         });
       }
     });
+
+    // v2 local helpers and additional controls
+    function matchesFoodPreference(r) {
+      return true;
+    }
+    function checkedCoords(lat,lng){const p={lat:Number(lat),lng:Number(lng)};return validCoords(p)?p:null;}
+    function editModalIsOpen(){
+      return ['tripModal','scheduleModal','restaurantModal','hotelModal','dataModal','importMapsListModal','deleteConfirmModal','inPageDialogModal'].some(id=>{
+        const el=document.getElementById(id);return el&&!el.classList.contains('hidden');
+      });
+    }
+    function resumeDeferredCloud(){
+      if(!remoteDeferred||writeBusy||editModalIsOpen())return;
+      const pending=remoteDeferred;remoteDeferred=null;
+      receiveCloudTrips(pending.docs,pending.guest);
+      if(!pending.guest)lastAdminSnapshotReady=true;
+      scheduleCloudPush();
+    }
+    function placeKey(url) {
+      const clean=cleanUrl(url);
+      if(!clean)return '';
+      const id=clean.match(/(?:19s|place_id=|query_place_id=)(ChIJ[A-Za-z0-9_-]+)/i);
+      if(id)return id[1];
+      try {const u=new URL(clean);return u.origin+u.pathname+u.search.replace(/([?&])(?:utm_[^=]*|g_st)=[^&]*/g,'');}catch(_){return clean;}
+    }
+    function samePlace(a,b) {
+      const au=placeKey(a.mapsUrl||(isGoogleMapsLink(a.bookingUrl||'')?a.bookingUrl:'')),bu=placeKey(b.mapsUrl||(isGoogleMapsLink(b.bookingUrl||'')?b.bookingUrl:''));
+      if(au&&bu&&au===bu)return true;
+      const normalize=n=>String(n||'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu,'');
+      const an=normalize(a.name),bn=normalize(b.name);
+      if(!an||an!==bn||/구글지도장소/.test(an))return false;
+      if(validCoords(a)&&validCoords(b))return getDistanceMeters(a.lat,a.lng,b.lat,b.lng)<150;
+      return !(au&&bu&&au!==bu);
+    }
+    function actualBookingUrl(r) {
+      const u=cleanUrl(r.reservationUrl)||cleanUrl(r.bookingUrl);
+      return u&&!isGoogleMapsLink(u)?u:'';
+    }
+    function parseOpeningHours(hours) {
+      const m=String(hours||'').trim().match(/^(\d{1,2}):(\d{2})\s*[-~～–—]\s*(\d{1,2}):(\d{2})$/);
+      if(!m)return {openStart:null,openEnd:null};
+      const a=+m[1]+(+m[2])/60,b=+m[3]+(+m[4])/60;
+      if(a>24||b>24||+m[2]>59||+m[4]>59)return {openStart:null,openEnd:null};
+      return {openStart:a,openEnd:b};
+    }
+    function isVerifiedOpen(r,hour) {
+      if(!Number.isFinite(r.openStart)||!Number.isFinite(r.openEnd)||r.closedInfo)return false;
+      return r.openEnd>=r.openStart?hour>=r.openStart&&hour<r.openEnd:hour>=r.openStart||hour<r.openEnd;
+    }
+    function fillRestaurantExtra(r) {
+      const fields={restMapsUrl:r.mapsUrl||(isGoogleMapsLink(r.bookingUrl||'')?r.bookingUrl:''),restReservationUrl:r.reservationUrl||actualBookingUrl(r),restGoogleRating:r.googleRating,restTabelogRating:r.tabelogRating,restVerifiedDate:r.verifiedDate,restPersonalRating:r.personalRating,restClosedInfo:r.closedInfo,restUnlimited:r.unlimited};
+      Object.entries(fields).forEach(([id,value])=>{document.getElementById(id).value=value??'';});
+      document.getElementById('restVisited').checked=!!r.visited;
+    }
+    function readRestaurantExtra() {
+      const val=id=>document.getElementById(id).value.trim();
+      const rating=val('restPersonalRating');
+      return {mapsUrl:cleanUrl(val('restMapsUrl')),reservationUrl:cleanUrl(val('restReservationUrl')),googleRating:val('restGoogleRating'),tabelogRating:val('restTabelogRating'),verifiedDate:val('restVerifiedDate'),personalRating:rating!==''?Math.min(5,Math.max(0,Number(rating))):null,closedInfo:val('restClosedInfo'),unlimited:val('restUnlimited'),visited:document.getElementById('restVisited').checked};
+    }
+    function restaurantExtraDetail(r){
+      const rows=[['구글 평점',r.googleRating],['타베로그 평점',r.tabelogRating],['정보 확인일',r.verifiedDate],['휴무·브레이크',r.closedInfo],['무제한',r.unlimited],['개인 별점',r.personalRating==null?'':r.personalRating+' / 5'],['방문 여부',r.visited?'방문 완료':'미방문 또는 미기록']];
+      return '<div class="grid grid-cols-2 gap-2 text-xs bg-stone-50 p-3 rounded-xl">'+rows.map(([k,v])=>'<div><span class="text-slate-500">'+esc(k)+'</span><div class="font-semibold">'+esc(v||'미확인')+'</div></div>').join('')+'</div>';
+    }
+    function parseCSV(text) {
+      const out=[];let row=[],cell='',quoted=false;
+      const input=String(text).replace(/^\uFEFF/,'');
+      for(let i=0;i<input.length;i++){
+        const c=input[i];
+        if(c==='"'){if(quoted&&input[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}
+        else if(c===','&&!quoted){row.push(cell);cell='';}
+        else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&input[i+1]==='\n')i++;row.push(cell);out.push(row);row=[];cell='';}
+        else cell+=c;
+      }
+      if(quoted)throw new Error('Unclosed CSV quotes');
+      if(cell||row.length){row.push(cell);out.push(row);}
+      return out.filter(r=>r.some(c=>c.trim()));
+    }
+    function renderArchivedDays(){
+      let box=document.getElementById('archivedDaysBox');
+      if(!box){box=document.createElement('div');box.id='archivedDaysBox';box.className='space-y-2 text-xs';document.getElementById('dayTabsContainer').after(box);}
+      const days=state.archivedDays||[];
+      box.classList.toggle('hidden',!days.length);
+      if(!days.length){box.safeInnerHTML='';return;}
+      box.safeInnerHTML='<details class="border border-amber-200 rounded-xl bg-amber-50 p-3"><summary class="font-bold text-amber-900 cursor-pointer">날짜 범위 밖 보관 일정 '+days.length+'일 · 삭제되지 않음</summary><p class="text-amber-800 mt-2">여행 날짜를 다시 포함하면 자동 복원됩니다. 필요하면 현재 선택한 날짜에 직접 옮길 수 있습니다.</p>'+days.map((d,i)=>'<div class="flex justify-between gap-2 border-t border-amber-200 mt-2 pt-2"><span>'+esc(d.label||d.dateStr||d.id)+' · '+d.items.length+'개 일정</span><button type="button" data-restore-archived-index="'+i+'" class="font-bold text-sky-800 underline">선택 날짜로 이동</button></div>').join('')+'</details>';
+    }
+    document.addEventListener('click',async e=>{
+      const b=e.target.closest('[data-restore-archived-index]');
+      if(!b)return;
+      const i=Number(b.dataset.restoreArchivedIndex),old=state.archivedDays?.[i],day=state.days.find(d=>d.id===state.activeDayId);
+      if(!old||!day||!(await showInPageConfirm('보관된 일정을 '+day.label+'로 이동하시겠습니까?','보관 일정 이동')))return;
+      if(!backupArchive('보관 일정 이동 전'))return;
+      const existing=new Set(state.days.flatMap(d=>d.items.map(it=>it.id)));
+      old.items.forEach(item=>{const copy=cloneJson(item);if(existing.has(copy.id))copy.id=generateShareKey('s');day.items.push(copy);existing.add(copy.id);});
+      state.archivedDays.splice(i,1);renderAll();showToast('일정을 선택 날짜로 옮겼습니다.');
+    });
+    document.getElementById('retryCloudSync').addEventListener('click',()=>{
+      syncError='';if(cloudUser&&!cloudConnected)startAdminCloudSync();else scheduleCloudPush();
+      updateSyncStatusText();
+    });
+    document.getElementById('retryTripSync').addEventListener('click',()=>{
+      syncError='';if(cloudUser&&!cloudConnected)startAdminCloudSync();else scheduleCloudPush();
+      updateSyncStatusText();
+    });
+    document.getElementById('copyPlacesFromTrip').addEventListener('click',async ()=>{
+      if(isGuestShareMode){showToast('동행자 모드에서는 다른 여행에 접근할 수 없습니다.');return;}
+      const sources=archive.trips.filter(t=>t.id!==archive.activeTripId);
+      if(!sources.length){showToast('가져올 다른 여행이 없습니다.');return;}
+      const answer=await showInPagePrompt('가져올 여행 번호를 입력하세요. 기존 식당은 그대로 두고 누락된 장소만 복사합니다.\n'+sources.map((t,i)=>(i+1)+'. '+t.name+' ('+t.data.restaurants.length+'곳)').join('\n'),'1','다른 여행 장소 가져오기');
+      if(answer===null)return;
+      const t=sources[Number(answer)-1];
+      if(!t){showToast('여행 번호를 확인하세요.');return;}
+      if(!(await showInPageConfirm(t.name+'의 장소를 현재 여행에 복사합니다. 다른 여행의 예약 상태는 복사하지 않습니다. 계속할까요?','장소 복사 확인'))||!backupArchive('다른 여행 장소 가져오기 전'))return;
+      let count=0;
+      t.data.restaurants.forEach(source=>{
+        if(state.restaurants.some(r=>r.id===source.id||samePlace(r,source)))return;
+        const r=cloneJson(source);r.bookingStatus='확인 필요';
+        if(state.deletedRestaurantIds?.includes(r.id))state.deletedRestaurantIds=state.deletedRestaurantIds.filter(id=>id!==r.id);
+        state.restaurants.push(r);count++;
+      });
+      renderAll();showToast(count+'개 장소를 가져왔습니다. 다른 여행의 예약 상태는 유지됩니다.');
+    });
+    window.addEventListener('online',()=>{syncError='';scheduleCloudPush();updateSyncStatusText();});
+    window.addEventListener('beforeunload',e=>{
+      if(isGuestShareMode&&(writeBusy||Object.values(syncMeta.queue).some(x=>x.length))){e.preventDefault();e.returnValue='';}
+    });
+
 
     // Initial Boot (supports #share=<secretKey> no-login companion mode & Admin Auth mode)
     window.addEventListener('DOMContentLoaded', () => {
