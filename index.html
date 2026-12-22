@@ -3972,6 +3972,7 @@
     let restCategoryFilter = 'all';
     let savedListFilter = 'all';
     let leafletMap = null;
+    let mapMarkersById = {};
     let mapLayerGroup = null;
 
     function mergeSyncedGoogleMapsPlaces(tripObj) {
@@ -4855,6 +4856,7 @@
         .addTo(mapLayerGroup);
 
       // Restaurant Markers
+      mapMarkersById = {};
       const visibleRests = state.restaurants.filter(matchesFoodPreference).filter(validCoords).filter(r => state.partyFilter === 'all' || r.partySizes.includes(state.partyFilter));
       visibleRests.forEach(r => {
         const bg = getCategoryColor(r.category, r.saved);
@@ -4866,16 +4868,22 @@
           iconAnchor: [14, 14]
         });
         const walk = getTravelInfo(state.hotel, r);
-        L.marker([r.lat, r.lng], { icon })
+        const marker = L.marker([r.lat, r.lng], { icon })
           .bindPopup(`
-            <div style="min-width:170px;">
+            <div style="min-width:185px;">
               <strong>${esc(r.name)}</strong><br/>
               <span style="font-size:11px;color:#047857;font-weight:600;">${walk.label}</span><br/>
               <span style="font-size:11px;color:#475569;">${esc(r.hours)}</span><br/>
               <span style="font-size:11px;color:#0f172a;">예상 ¥${r.costJpy.toLocaleString()} · ${esc(r.bookingStatus)}</span>
+              <div style="margin-top:6px;display:flex;gap:6px;">
+                <button type="button" data-map-add-sched="${esc(r.id)}" style="flex:1;padding:4px 8px;border-radius:8px;background:#0f172a;color:#fff;font-size:11px;font-weight:700;border:none;cursor:pointer;">+ 일정 추가</button>
+                <a href="${esc(getPlaceGoogleMapsUrl(r))}" target="_blank" rel="noopener noreferrer" style="padding:4px 8px;border-radius:8px;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;text-decoration:none;">구글맵 ↗</a>
+              </div>
             </div>
           `)
           .addTo(mapLayerGroup);
+        marker.on('click', () => highlightMapPlaceInList(r.id));
+        mapMarkersById[r.id] = marker;
       });
 
       // Selected Day Route Polyline
@@ -4901,14 +4909,31 @@
         .sort((a, b) => a.walkInfo.dist - b.walkInfo.dist);
 
       listEl.safeInnerHTML = sorted.map(r => `
-        <button type="button" data-focus-lat="${r.lat}" data-focus-lng="${r.lng}" class="map-focus-btn w-full text-left p-2.5 rounded-xl border border-stone-200 hover:border-slate-900 bg-stone-50/50 hover:bg-white transition">
+        <div data-map-place-id="${esc(r.id)}" data-focus-lat="${r.lat}" data-focus-lng="${r.lng}" class="map-focus-btn cursor-pointer w-full text-left p-2.5 rounded-xl border border-stone-200 hover:border-slate-900 bg-stone-50/50 hover:bg-white transition">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-slate-900 truncate">${r.saved ? '★ ' : ''}${esc(r.name)}</span>
             <span class="text-[11px] font-bold shrink-0 text-slate-800">${TRANSPORT_META[r.walkInfo.mode].name} ${Number.isFinite(r.walkInfo.minutes)?r.walkInfo.minutes+"분":"미확인"}</span>
           </div>
           <div class="text-[11px] text-slate-500 mt-0.5">${esc(r.category)} · ${esc(r.bookingStatus)} · ¥${r.costJpy.toLocaleString()}</div>
-        </button>
+          <div class="mt-2 flex items-center gap-1.5">
+            <button type="button" data-map-add-sched="${esc(r.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 hover:bg-slate-800 text-white transition">+ 일정에 넣기</button>
+            <a href="${esc(getPlaceGoogleMapsUrl(r))}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition">구글맵 ↗</a>
+          </div>
+        </div>
       `).join('');
+    }
+
+    function highlightMapPlaceInList(placeId) {
+      const listEl = document.getElementById('mapPlaceList');
+      if (!listEl || !placeId) return;
+      listEl.querySelectorAll('[data-map-place-id]').forEach(el => {
+        el.classList.remove('ring-2', 'ring-rose-500', 'bg-rose-50/70', 'border-rose-400');
+      });
+      const card = Array.from(listEl.querySelectorAll('[data-map-place-id]')).find(el => el.dataset.mapPlaceId === placeId);
+      if (card) {
+        card.classList.add('ring-2', 'ring-rose-500', 'bg-rose-50/70', 'border-rose-400');
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     }
 
     // TAB 5: BOOKING TRACKER & PREP CHECKLIST
@@ -6453,9 +6478,32 @@
         return;
       }
 
-      // Map focus button
-      if (target.classList.contains('map-focus-btn') && leafletMap) {
-        leafletMap.setView([parseFloat(target.dataset.focusLat), parseFloat(target.dataset.focusLng)], 17);
+      // Map add-to-schedule button (from map popup or right-side place list)
+      const mapAddBtn = target.closest ? target.closest('[data-map-add-sched]') : null;
+      if (mapAddBtn) {
+        const rid = mapAddBtn.dataset.mapAddSched;
+        const r = state.restaurants.find(x => x.id === rid);
+        const mapDayVal = document.getElementById('mapDaySelect')?.value;
+        if (mapDayVal && state.days.some(d => d.id === mapDayVal)) {
+          state.activeDayId = mapDayVal;
+        }
+        openScheduleModal(null, { placeId: rid, title: r ? r.name : '', time: '18:30', category: '식사' });
+        return;
+      }
+
+      // Map focus card in right-side list (also opens marker popup & highlights card)
+      const mapFocusCard = target.closest ? target.closest('.map-focus-btn') : null;
+      if (mapFocusCard && !target.closest('a') && leafletMap) {
+        const lat = parseFloat(mapFocusCard.dataset.focusLat);
+        const lng = parseFloat(mapFocusCard.dataset.focusLng);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          leafletMap.setView([lat, lng], 17);
+        }
+        const pid = mapFocusCard.dataset.mapPlaceId;
+        if (pid) {
+          highlightMapPlaceInList(pid);
+          if (mapMarkersById[pid]) mapMarkersById[pid].openPopup();
+        }
         return;
       }
     });
