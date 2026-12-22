@@ -379,6 +379,15 @@
               <button type="button" data-saved-list="Saved places" class="saved-list-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">Saved places</button>
               <button type="button" data-saved-list="후쿠오카더들리" class="saved-list-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">후쿠오카더들리</button>
             </div>
+            <div class="flex items-center gap-1.5 flex-wrap mt-2" id="savedTypeFilterBar">
+              <span class="text-[11px] text-slate-300 font-semibold mr-0.5">유형별:</span>
+              <button type="button" data-saved-type="all" class="saved-type-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-400 text-slate-950 transition">전체 유형</button>
+              <button type="button" data-saved-type="식사" class="saved-type-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">🍽 식사</button>
+              <button type="button" data-saved-type="항공" class="saved-type-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">✈ 항공</button>
+              <button type="button" data-saved-type="쇼핑" class="saved-type-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">🛍 쇼핑</button>
+              <button type="button" data-saved-type="관광" class="saved-type-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">🗼 관광</button>
+              <button type="button" data-saved-type="숙소·기타" class="saved-type-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition">🏨 숙소·기타</button>
+            </div>
           </div>
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
             <button type="button" id="openImportMapsModalBtn" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 transition">
@@ -738,11 +747,19 @@
           <select id="schedPlaceId" class="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"></select>
         </div>
         <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
-          <label class="block text-[11px] font-bold text-amber-900">🔍 목록에 없는 식당·장소 자동 검색 및 등록</label>
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <label for="schedPlaceSearchInput" class="text-[11px] font-bold text-amber-900">🔍 목록에 없는 장소 검색 · 구글맵 링크 · 캡처 자동인식</label>
+            <div class="flex items-center gap-1.5">
+              <input type="file" id="schedPlaceOcrFileInput" accept="image/*" class="hidden" />
+              <button type="button" id="schedPlaceOcrBtn" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 text-white shrink-0 transition">🖼️ 캡처 올리기</button>
+              <button type="button" id="schedPlaceParseBtn" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 transition">자동 인식</button>
+            </div>
+          </div>
           <div class="flex gap-1.5">
-            <input type="text" id="schedPlaceSearchInput" placeholder="예: 이치란 본점, 오호리 공원, 다자이후 또는 구글지도 링크..." class="flex-1 text-xs border border-amber-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            <input type="text" id="schedPlaceSearchInput" placeholder="장소명·구글맵 공유 링크 입력 또는 검색화면 캡처 Ctrl+V 붙여넣기..." class="flex-1 text-xs border border-amber-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
             <button type="button" id="schedPlaceSearchBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shrink-0 transition">검색</button>
           </div>
+          <div id="schedPlaceOcrStatus" class="hidden text-[11px] font-medium text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5"></div>
           <div id="schedPlaceSearchResults" class="hidden space-y-1 max-h-36 overflow-y-auto"></div>
         </div>
         <div>
@@ -3971,6 +3988,7 @@
     let pendingDeleteTripId = null;
     let restCategoryFilter = 'all';
     let savedListFilter = 'all';
+    let savedTypeFilter = 'all';
     let leafletMap = null;
     let mapMarkersById = {};
     let mapLayerGroup = null;
@@ -4764,6 +4782,16 @@
     }
 
     // TAB 3: SAVED PLACES ('후쿠오카더들리')
+    function classifyPlaceType(r) {
+      const cat = String(r?.category || '');
+      const text = `${r?.name || ''} ${cat} ${r?.memo || ''}`;
+      if (/(?:공항|항공|터미널|면세점|airport|flight|\bFUK\b|\bICN\b|\bCJJ\b)/i.test(text)) return '항공';
+      if (/(?:쇼핑|백화점|아울렛|마트|돈키호테|드럭스토어|편집샵|로프트|파르코|캐널시티|다이마루|한큐|아뮤플라자|미츠코시|빅카메라|유니클로|무인양품|잡화|기념품|mall|shop|store|market|outlet|don quijote|parco|hankyu|loft)/i.test(text)) return '쇼핑';
+      if (/(?:관광|공원|신사|사찰|타워|전망대|미술관|박물관|온천|수족관|해변|성터|야경|다자이후|오호리|모모치|유후인|박물관|park|shrine|temple|tower|museum|onsen|beach|castle|observatory|dazaifu|ohori|momochi)/i.test(text)) return '관광';
+      if (['스시·해산물', '야키토리', '야키니쿠', '식사'].includes(cat) || /(?:스시|초밥|라멘|우동|소바|야키|카이센|규카츠|돈카츠|이자카야|카페|커피|베이커리|디저트|맛집|식당|레스토랑|스테이크|텐동|장어|사케|생맥주|함바그|카레|스키야키|샤브샤브|규탄|모츠|꼬치|바\b|sushi|ramen|udon|cafe|coffee|izakaya|bakery|restaurant|grill|bar\b)/i.test(text)) return '식사';
+      return '숙소·기타';
+    }
+
     function renderSavedRecommendations() {
       syncDynamicSavedListFilters();
       document.querySelectorAll('.saved-list-btn').forEach(btn => {
@@ -4772,11 +4800,18 @@
           active ? 'bg-amber-400 text-slate-950' : 'bg-white/15 hover:bg-white/25 text-white'
         }`;
       });
+      document.querySelectorAll('.saved-type-btn').forEach(btn => {
+        const active = btn.dataset.savedType === savedTypeFilter;
+        btn.className = `saved-type-btn px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+          active ? 'bg-sky-400 text-slate-950' : 'bg-white/15 hover:bg-white/25 text-white'
+        }`;
+      });
       const savedPlaces = state.restaurants
         .filter(matchesFoodPreference)
         .filter(r => r.saved)
         .filter(r => savedListFilter === 'all' || (Array.isArray(r.savedLists) && r.savedLists.includes(savedListFilter)))
-        .map(r => ({ ...r, walkInfo: getTravelInfo(state.hotel, r) }))
+        .filter(r => savedTypeFilter === 'all' || classifyPlaceType(r) === savedTypeFilter)
+        .map(r => ({ ...r, walkInfo: getTravelInfo(state.hotel, r), placeType: classifyPlaceType(r) }))
         .sort((a, b) => a.walkInfo.dist - b.walkInfo.dist);
 
       const hakataSaved = savedPlaces.filter(r => r.area === '하카타 도보권');
@@ -4786,17 +4821,18 @@
         <div class="p-3 rounded-xl border border-stone-200 bg-stone-50/70 flex flex-col gap-2">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="text-xs font-bold text-slate-900 flex items-center gap-1 flex-wrap"><button type="button" data-place-detail="${esc(r.id)}" class="text-left hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-2 transition">${esc(r.name)}</button> <span class="text-amber-600 font-semibold">★ ${r.rating || ''}</span> ${(r.savedLists || []).map(l => `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-100 text-amber-900">${l}</span>`).join('')}</div>
+              <div class="text-xs font-bold text-slate-900 flex items-center gap-1 flex-wrap"><button type="button" data-place-detail="${esc(r.id)}" class="text-left hover:text-sky-700 underline decoration-dotted decoration-slate-300 hover:decoration-sky-500 underline-offset-2 transition">${esc(r.name)}</button> <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-sky-100 text-sky-900">${esc(r.placeType)}</span> <span class="text-amber-600 font-semibold">★ ${r.rating || ''}</span> ${(r.savedLists || []).map(l => `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-100 text-amber-900">${esc(l)}</span>`).join('')}</div>
               <div class="text-[11px] text-slate-600 mt-0.5">${r.walkInfo.label} · ${esc(r.hours)}</div>
             </div>
             <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${getStatusBadgeClass(r.bookingStatus)}">${esc(r.bookingStatus)}</span>
           </div>
           <p class="text-[11px] text-slate-600 leading-relaxed">${esc(r.memo)}</p>
-          <div class="flex items-center justify-between gap-2 pt-1">
+          <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
             <span class="text-[11px] font-semibold text-slate-700">${formatCost(r.costJpy)} · ${esc(r.bookable)}</span>
             <div class="flex items-center gap-1.5">
               <button type="button" data-toggle-compare="${esc(r.id)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-stone-200 hover:bg-stone-100 text-slate-800">비교 담기</button>
               <button type="button" data-quick-add-rest="${esc(r.id)}" data-suggest-time="12:00" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-white">+ 일정 배치</button>
+              <button type="button" data-del-rest="${esc(r.id)}" title="저장장소 삭제" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 transition">삭제</button>
             </div>
           </div>
         </div>
@@ -5847,6 +5883,92 @@
       }
     }
 
+    async function applyParsedSchedulePlaceText(rawOverride) {
+      const inputEl = document.getElementById('schedPlaceSearchInput');
+      const statusEl = document.getElementById('schedPlaceOcrStatus');
+      const raw = (typeof rawOverride === 'string' ? rawOverride : (inputEl?.value || '')).trim();
+      if (!raw) { showToast('장소명, 구글맵 공유 링크를 입력하거나 캡처 이미지를 올려주세요.'); return; }
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.textContent = '🔎 장소 정보 및 위치 좌표를 분석하는 중...';
+      }
+      const p = parseRestaurantInputText(raw);
+      let resolvedCoords = null;
+      try {
+        const hasUrlOrCoords = /https?:\/\//i.test(raw) || !!parseGoogleMapsCoords(raw);
+        if (hasUrlOrCoords && typeof resolveGoogleMapsInput === 'function') {
+          const resolved = await resolveGoogleMapsInput(raw);
+          if (resolved) {
+            if (resolved.name && (!p.name || p.name.length < 2)) p.name = resolved.name;
+            if (resolved.type === 'resolved' && validCoords(resolved)) {
+              resolvedCoords = { lat: resolved.lat, lng: resolved.lng };
+              if (resolved.addr && !p.memo) p.memo = resolved.addr;
+              if (resolved.mapsUrl && !p.mapsUrl) p.mapsUrl = resolved.mapsUrl;
+            } else if (resolved.type === 'search' && resolved.query && !p.name) {
+              p.name = resolved.query;
+              if (resolved.mapsUrl && !p.mapsUrl) p.mapsUrl = resolved.mapsUrl;
+            }
+          }
+        }
+      } catch (_) {}
+
+      if (!resolvedCoords && p.name) {
+        resolvedCoords = await geocodeRestaurantNameQuick(p.name);
+      }
+      if (!p.name) {
+        if (statusEl) statusEl.textContent = '⚠️ 장소 이름을 찾지 못했습니다. 장소명을 직접 입력해 검색해 주세요.';
+        showToast('장소 이름을 자동 인식하지 못했습니다.');
+        return;
+      }
+
+      const candidate = {
+        id: generateShareKey('r'),
+        name: p.name,
+        category: p.category || '저장한 맛집·쇼핑',
+        area: p.area || '기타 권역',
+        saved: true,
+        savedLists: ['일정 직접 등록'],
+        rating: p.googleRating || '확인 필요',
+        googleRating: p.googleRating || '',
+        tabelogRating: p.tabelogRating || '',
+        hours: p.hours || '영업시간 확인 필요',
+        ...parseOpeningHours(p.hours || ''),
+        closedInfo: p.closedInfo || '',
+        bookable: '확인 필요',
+        bookingStatus: '확인 필요',
+        bookingUrl: cleanUrl(p.reservationUrl || p.mapsUrl || ''),
+        mapsUrl: cleanUrl(p.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + ' 후쿠오카')}`),
+        reservationUrl: cleanUrl(p.reservationUrl || ''),
+        costJpy: p.costJpy || 3000,
+        drinks: p.drinks || '확인 필요',
+        partySizes: ['1', '2', '4'],
+        lat: resolvedCoords ? resolvedCoords.lat : null,
+        lng: resolvedCoords ? resolvedCoords.lng : null,
+        locationUnverified: !validCoords(resolvedCoords),
+        memo: p.memo || ''
+      };
+
+      let place = state.restaurants.find(r => samePlace(r, candidate));
+      if (!place) {
+        state.restaurants.unshift(candidate);
+        place = candidate;
+      }
+      populateSchedulePlaceSelect(place.id);
+      document.getElementById('schedPlaceId').value = place.id;
+      document.getElementById('schedTitle').value = place.name;
+      const detectedType = classifyPlaceType(place);
+      const catMap = { '식사': '식사', '항공': '항공편', '쇼핑': '쇼핑', '관광': '관광', '숙소·기타': '숙소' };
+      if (catMap[detectedType]) document.getElementById('schedCategory').value = catMap[detectedType];
+      if (p.memo && !document.getElementById('schedMemo').value.trim()) {
+        document.getElementById('schedMemo').value = p.memo;
+      }
+      if (inputEl) inputEl.value = place.name;
+      if (statusEl) {
+        statusEl.textContent = `✅ '${place.name}' 자동 등록 및 일정 연결 완료 (${detectedType}${validCoords(place) ? ' · 좌표 확인됨' : ''})`;
+      }
+      showToast(`✅ '${place.name}'을(를) 등록하고 일정에 바로 연결했습니다.`);
+    }
+
     async function handleOcrImageFile(file, target) {
       if (!file || !file.type || !file.type.startsWith('image/')) {
         showToast('이미지 파일(PNG, JPG 등)만 인식할 수 있습니다.');
@@ -5856,16 +5978,22 @@
         ? { statusId: 'flightOcrStatus', inputId: 'flightPasteInput', btnId: 'flightOcrBtn', apply: applyParsedFlightText }
         : target === 'hotel'
           ? { statusId: 'hotelOcrStatus', inputId: 'hotelPasteInput', btnId: 'hotelOcrBtn', apply: applyParsedHotelText }
-          : { statusId: 'restOcrStatus', inputId: 'restPasteInput', btnId: 'restOcrBtn', apply: applyParsedRestaurantText };
+          : target === 'schedulePlace'
+            ? { statusId: 'schedPlaceOcrStatus', inputId: 'schedPlaceSearchInput', btnId: 'schedPlaceOcrBtn', apply: applyParsedSchedulePlaceText }
+            : { statusId: 'restOcrStatus', inputId: 'restPasteInput', btnId: 'restOcrBtn', apply: applyParsedRestaurantText };
       const statusEl = document.getElementById(cfg.statusId);
       const inputEl = document.getElementById(cfg.inputId);
       const btnEl = document.getElementById(cfg.btnId);
       if (btnEl) { btnEl.disabled = true; btnEl.classList.add('opacity-60'); }
       try {
         const extractedText = await runImageOcrToText(file, statusEl);
-        if (extractedText && inputEl) {
-          inputEl.value = extractedText;
-          await cfg.apply();
+        if (extractedText) {
+          if (target === 'schedulePlace') {
+            await cfg.apply(extractedText);
+          } else if (inputEl) {
+            inputEl.value = extractedText;
+            await cfg.apply();
+          }
         }
       } finally {
         if (btnEl) { btnEl.disabled = false; btnEl.classList.remove('opacity-60'); }
@@ -5949,6 +6077,7 @@
       const sRes = document.getElementById('schedPlaceSearchResults');
       if (sSearch) sSearch.value = '';
       if (sRes) { sRes.classList.add('hidden'); sRes.safeInnerHTML = ''; }
+      if (document.getElementById('schedPlaceOcrStatus')) { document.getElementById('schedPlaceOcrStatus').classList.add('hidden'); document.getElementById('schedPlaceOcrStatus').textContent = ''; }
       if(preset&&!editId){
         populateSchedulePlaceSelect(preset.placeId||'');
         document.getElementById('schedTitle').value=preset.title||'';
@@ -6285,6 +6414,14 @@
       // Saved list filter
       if (target.classList.contains('saved-list-btn')) {
         savedListFilter = target.dataset.savedList;
+        renderSavedRecommendations();
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      // Saved type filter
+      if (target.classList.contains('saved-type-btn')) {
+        savedTypeFilter = target.dataset.savedType;
         renderSavedRecommendations();
         if (window.lucide) lucide.createIcons();
         return;
@@ -7104,6 +7241,21 @@
     }
 
     document.getElementById('schedPlaceSearchBtn').addEventListener('click', searchSchedulePlace);
+    document.getElementById('schedPlaceParseBtn').addEventListener('click', () => applyParsedSchedulePlaceText());
+    document.getElementById('schedPlaceOcrBtn').addEventListener('click', () => document.getElementById('schedPlaceOcrFileInput').click());
+    document.getElementById('schedPlaceOcrFileInput').addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      if (f) handleOcrImageFile(f, 'schedulePlace');
+      e.target.value = '';
+    });
+    document.getElementById('schedPlaceSearchInput').addEventListener('paste', e => {
+      const items = (e.clipboardData && e.clipboardData.items) ? Array.from(e.clipboardData.items) : [];
+      const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+      if (imgItem) {
+        e.preventDefault();
+        handleOcrImageFile(imgItem.getAsFile(), 'schedulePlace');
+      }
+    });
     document.getElementById('schedPlaceSearchInput').addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); searchSchedulePlace(); }
     });
