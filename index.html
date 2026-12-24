@@ -5638,20 +5638,6 @@
       { code: 'OKA', label: '오키나와(OKA)', country: 'JP', re: /(?:오키나와|나하(?:공항)?|\bOKA\b)/i }
     ];
 
-    function normalizeFlightRouteByDirection(route, direction, flightNo = '', date = '') {
-      const raw = String(route || '').trim();
-      const no = String(flightNo || '').replace(/\s+/g, '').toUpperCase();
-      const ymd = String(date || '').slice(0, 10);
-      if (no === 'TW225' && ymd === '2027-03-27') return '청주(CJJ) → 후쿠오카(FUK)';
-      if (no === 'TW226' && ymd === '2027-03-28') return '후쿠오카(FUK) → 청주(CJJ)';
-      const airports = AIRPORT_TOKENS.filter(ap => ap.re.test(raw));
-      if (airports.length !== 2 || !['outbound', 'inbound'].includes(direction)) return raw;
-      const kr = airports.find(ap => ap.country === 'KR');
-      const jp = airports.find(ap => ap.country === 'JP');
-      if (!kr || !jp) return raw;
-      return direction === 'inbound' ? `${jp.label} → ${kr.label}` : `${kr.label} → ${jp.label}`;
-    }
-
     function parseSingleFlightSegment(seg, defaultYear) {
       const text = String(seg || '').trim();
       if (!text) return null;
@@ -5700,7 +5686,6 @@
 
       let direction = 'outbound';
       if (/귀국|입국|복귀|오는\s*편|리턴|return|inbound/i.test(text)) direction = 'inbound';
-      else if (/출국|가는\s*편|출국편|outbound/i.test(text)) direction = 'outbound';
       else if (fromAp && toAp) {
         if (fromAp.country !== 'KR' && toAp.country === 'KR') direction = 'inbound';
         else if (fromAp.country === 'KR' && toAp.country !== 'KR') direction = 'outbound';
@@ -5714,7 +5699,7 @@
       const terminal = termParts.join(' / ');
 
       if (!flightNo && !depTime && !route && !dateStr) return null;
-      return { flightNo, date: dateStr, departure: depTime, arrival: arrTime, route: normalizeFlightRouteByDirection(route, direction, flightNo, dateStr), terminal, direction };
+      return { flightNo, date: dateStr, departure: depTime, arrival: arrTime, route, terminal, direction };
     }
 
     function parseFlightReservationText(rawText) {
@@ -5765,7 +5750,6 @@
         parsed[0].direction = 'outbound';
         parsed[1].direction = 'inbound';
       }
-      parsed.forEach(p => { p.route = normalizeFlightRouteByDirection(p.route, p.direction, p.flightNo, p.date); });
       return parsed;
     }
 
@@ -7863,7 +7847,7 @@
       const fDate = document.getElementById('schedFlightDate').value.trim();
       const fDep = (document.getElementById('schedFlightDep')?.value || '').trim();
       const fArr = document.getElementById('schedFlightArrival').value.trim();
-      const fRoute = normalizeFlightRouteByDirection(document.getElementById('schedFlightRoute').value, activeFlightDirMode === 'inbound' ? 'inbound' : 'outbound', fNo, fDate);
+      const fRoute = document.getElementById('schedFlightRoute').value.trim();
       const fTerm = document.getElementById('schedFlightTerminal').value.trim();
       const isFlight = catVal === '항공편' || !!(fNo || fRoute);
       const primaryDir = activeFlightDirMode === 'inbound' ? 'inbound' : 'outbound';
@@ -7912,7 +7896,7 @@
         const rDate = document.getElementById('schedReturnFlightDate').value.trim();
         const rDep = document.getElementById('schedReturnDepTime').value;
         const rArr = document.getElementById('schedReturnArrTime').value;
-        const rRoute = normalizeFlightRouteByDirection(document.getElementById('schedReturnRoute').value, 'inbound', rNo, rDate);
+        const rRoute = document.getElementById('schedReturnRoute').value.trim();
         const rTerm = document.getElementById('schedReturnTerminal').value.trim();
         if ((rNo || rRoute) && rDep) {
           const rInfo = parseFlightCodeDetails(rNo, 'inbound');
@@ -8246,6 +8230,86 @@
     });
 
     document.getElementById('exportJsonBtn').addEventListener('click',()=>{downloadArchive(archive,'yujin_all_trips_backup_'+new Date().toISOString().slice(0,10)+'.json');showToast('전체 여행 JSON 백업을 내려받았습니다.');});
+    function inferExcelCategory(rawCat, text) {
+      const r = String(rawCat || '').trim();
+      const all = `${r} ${String(text || '')}`;
+      if (/항공|비행|공항|출국|귀국|입국|인천\s*T\d|(?:ZE|KE|OZ|LJ|TW|RF|7C|BX|JL|NH|RS|YP)\d{2,4}/i.test(all)) return '항공편';
+      if (/숙소|호텔|료칸|체크인|체크아웃|짐\s*맡|짐\s*찾|휴식/i.test(r) || /호텔|료칸|체크인|체크아웃/i.test(text || '')) return '숙소';
+      if (/쇼핑|백화점|한큐|아뮤플라자|돈키호테|파르코|다이마루|캐널시티|요도바시|면세|기념품|드럭스토어|편집숍|로프트|아울렛/i.test(all)) return '쇼핑';
+      if (/관광|산책|벚꽃|공원|신사|사찰|타워|전망대|미술관|박물관|온천|투어|야경|크루즈|해변|성|거리/i.test(all)) return '관광';
+      if (/이동|합류|픽업|셔틀|신칸센|버스\s*탑승|열차\s*이동/i.test(r)) return '이동';
+      if (/식사|점심|저녁|아침|아점|브런치|카페|커피|디저트|2차|술|사케|스시|라멘|우동|야키니쿠|야키토리|장어|오징어|이자카야|규카츠|모츠나베|돈카츠|카레|빵|맛집/i.test(all)) return '식사';
+      if (/이동|합류/i.test(all)) return '이동';
+      return '식사';
+    }
+
+    function inferExcelPlaceType(cat, text) {
+      if (cat === '항공편') return '항공';
+      if (cat === '숙소') return '숙소·기타';
+      if (cat === '쇼핑') return '쇼핑';
+      if (cat === '관광') return '관광';
+      if (cat === '식사') return '식사';
+      return typeof inferPlaceType === 'function' ? inferPlaceType({ category: cat, name: text }) : '식사';
+    }
+
+    function inferExcelTransportMode(rawMode, text) {
+      const all = `${String(rawMode || '')} ${String(text || '')}`;
+      if (/택시|taxi|우버|uber/i.test(all)) return 'taxi';
+      if (/렌터카|차량|드라이브|자차|car/i.test(all)) return 'car';
+      if (/지하철|전철|JR|열차|신칸센|트램|모노레일|subway|train/i.test(all)) return 'subway';
+      if (/버스|셔틀|bus/i.test(all)) return 'bus';
+      if (/도보|걸어서|산책|walk/i.test(all)) return 'walk';
+      return 'auto';
+    }
+
+    function inferExcelBookingStatus(rawStatus, text) {
+      const all = `${String(rawStatus || '')} ${String(text || '')}`;
+      if (/발권\s*완료|예약\s*완료|확정|결제\s*완료/i.test(all)) return '예약완료';
+      if (/★|예약\s*필요|미예약|예약\s*권장|전화\s*예약|예약\s*오픈|사전\s*예약/i.test(all)) return '예약필요';
+      if (/현장\s*대기|웨이팅|예약\s*불가|선착순|오픈런/i.test(all)) return '현장대기';
+      if (/불필요|워크인|자유/i.test(all)) return '불필요';
+      return '불필요';
+    }
+
+    function findKnownPlaceInArchive(name, cityKey) {
+      const clean = String(name || '').replace(/\(.*?\)|\[.*?\]/g, '').split(/[\/—–-]/)[0].trim().toLowerCase();
+      if (clean.length < 2) return null;
+      const candidates = [];
+      (archive.trips || []).forEach(t => {
+        if (!t || !t.data) return;
+        const sameCity = !cityKey || !t.data.cityKey || t.data.cityKey === cityKey;
+        (t.data.restaurants || []).forEach(r => {
+          if (validCoords(r)) candidates.push({ item: r, sameCity, isHotel: false });
+        });
+        (t.data.hotelStays || []).forEach(s => {
+          if (validCoords(s)) candidates.push({ item: s, sameCity, isHotel: true });
+        });
+        if (t.data.hotel && validCoords(t.data.hotel)) {
+          candidates.push({ item: t.data.hotel, sameCity, isHotel: true });
+        }
+      });
+      // Prefer same-city exact/substring match
+      candidates.sort((a, b) => (b.sameCity ? 1 : 0) - (a.sameCity ? 1 : 0));
+      for (const c of candidates) {
+        const cname = String(c.item.name || '').replace(/\(.*?\)|\[.*?\]/g, '').split(/[\/—–-]/)[0].trim().toLowerCase();
+        if (!cname || cname.length < 2) continue;
+        if (cname === clean || cname.includes(clean) || clean.includes(cname)) {
+          return c.item;
+        }
+      }
+      return null;
+    }
+
+    function extractCleanVenueName(title, placeCol) {
+      const raw = String(placeCol || title || '').trim();
+      return raw
+        .replace(/^(?:점심|저녁|아침|아점|브런치|커피|카페|2차|숙소|체크인|체크아웃|쇼핑|관광|산책)\s*[:·—–-]?\s*/i, '')
+        .replace(/\s*(?:체크인|체크아웃|방문|식사|쇼핑|산책|구경|투어|이동|출발|도착).*$/i, '')
+        .replace(/\(.*?\)|\[.*?\]/g, '')
+        .split(/[\/·—–]/)[0]
+        .trim();
+    }
+
     function parseExcelWorkbookToTrip(wb, filename = '엑셀 여행') {
       const sheetNames = wb.SheetNames || [];
       const schedSheetName = sheetNames.find(n => /일정|schedule|itinerary/i.test(n)) || sheetNames[0];
@@ -8260,7 +8324,7 @@
       const checkRows = toRows(checkSheetName);
 
       // Detect trip title, subtitle, year & city
-      let tripName = String((schedRows[0] && schedRows[0][0]) || filename.replace(/\.(xlsx|xls|csv)$/i, '')).trim();
+      let tripName = String((schedRows[0] && schedRows[0][0]) || filename.replace(/\.(xlsx|xls|csv)$/i, '')).replace(/^[✈🗓📅\s]+/, '').trim();
       let tripSubtitle = String((schedRows[1] && schedRows[1][0]) || '').trim();
       const fullHeaderText = `${tripName} ${tripSubtitle} ${filename}`;
       const yearM = fullHeaderText.match(/(20\d{2})/);
@@ -8282,8 +8346,16 @@
       data.days = [];
       data.restaurants = [];
       data.checklist = [];
+      data.hotelStays = [];
+      const cityCfg = JAPAN_CITY_CONFIG[data.cityKey] || JAPAN_CITY_CONFIG.fukuoka;
 
-      // Parse exchange rate & budget costs from budget sheet
+      // Parse exchange rate from header or budget sheet
+      const headerRateM = fullHeaderText.match(/100엔\s*=\s*(\d{3,4})/);
+      if (headerRateM) {
+        const hr = parseInt(headerRateM[1], 10);
+        if (hr >= 500 && hr <= 1500) data.jpyRate = hr;
+      }
+
       const costByKeyword = [];
       budgetRows.forEach(row => {
         const c0 = String(row[0] || '').trim();
@@ -8300,15 +8372,7 @@
         }
       });
 
-      // Parse restaurants from booking sheet
-      const mapCat = (rawCat, text) => {
-        if (/항공|비행/i.test(rawCat)) return '항공편';
-        if (/숙소|체크인|체크아웃|휴식/i.test(rawCat)) return '숙소';
-        if (/쇼핑/i.test(rawCat)) return '쇼핑';
-        if (/관광|산책|벚꽃/i.test(rawCat)) return '관광';
-        if (/이동|합류/i.test(rawCat)) return '이동';
-        return '식사';
-      };
+      // Parse restaurants from booking sheet (with instant known-coordinate match)
       bookRows.forEach((row, idx) => {
         if (idx < 2) return;
         const orderCell = String(row[0] || '').trim();
@@ -8322,131 +8386,293 @@
         const resUrl = urlM ? (urlM[1].startsWith('http') ? urlM[1] : 'https://' + urlM[1]) : '';
         const matchedCost = costByKeyword.find(c => cleanName.includes(c.key) || c.key.includes(cleanName.slice(0, 3)));
         const parsedCat = parseRestaurantInputText(nameCell + ' ' + cond);
+        const known = findKnownPlaceInArchive(cleanName, data.cityKey);
+        const lat = known && validCoords(known) ? known.lat : null;
+        const lng = known && validCoords(known) ? known.lng : null;
+
         data.restaurants.push({
           id: generateShareKey('r'),
           name: nameCell,
-          category: parsedCat.category || '저장한 맛집·쇼핑',
+          category: parsedCat.category || (known && known.category) || '저장한 맛집·쇼핑',
           placeType: '식사',
-          area: parsedCat.area || '기타 권역',
+          area: parsedCat.area || (known && known.area) || `${cityCfg.nameKo} 권역`,
           saved: true,
           savedLists: ['엑셀 가져오기'],
           rating: orderCell === '대안' ? '대안 식당' : `예약 ${orderCell}순위`,
-          hours: parsedCat.hours || '영업시간 확인 필요',
-          ...parseOpeningHours(parsedCat.hours || ''),
+          hours: parsedCat.hours || (known && known.hours) || '영업시간 확인 필요',
+          ...parseOpeningHours(parsedCat.hours || (known && known.hours) || ''),
           bookable: '사전예약 권장',
-          bookingStatus: /완료/.test(statusRaw) ? '예약완료' : (/미예약|필요/.test(statusRaw) ? '예약필요' : '확인 필요'),
+          bookingStatus: inferExcelBookingStatus(statusRaw, method + ' ' + cond),
           bookingUrl: cleanUrl(resUrl),
           reservationUrl: cleanUrl(resUrl),
-          mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanName + ' ' + (JAPAN_CITY_CONFIG[data.cityKey]?.nameKo || '일본'))}`,
-          costJpy: matchedCost ? matchedCost.cost : 4000,
-          drinks: '확인 필요',
+          mapsUrl: (known && known.mapsUrl) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanName + ' ' + cityCfg.nameKo)}`,
+          costJpy: matchedCost ? matchedCost.cost : ((known && known.costJpy) || 4000),
+          drinks: (known && known.drinks) || '확인 필요',
           partySizes: ['1', '2', '4'],
-          lat: null, lng: null, locationUnverified: true,
+          lat,
+          lng,
+          locationUnverified: !(lat !== null && lng !== null),
           memo: [method, cond, String(row[8] || '').trim()].filter(Boolean).join(' · ')
         });
       });
+
+      // Auto-detect column mapping if schedule sheet has a standard header row
+      let colMap = { day: -1, date: -1, time: 0, cat: 1, title: 2, place: 3, status: -1, cost: -1, transport: -1, memo: 4 };
+      const headerRowIdx = schedRows.findIndex((row, idx) => idx <= 12 && row.some(c => /^시간$/.test(String(c || '').trim())) && row.some(c => /^(?:일정|내용|활동)$/.test(String(c || '').trim())));
+      if (headerRowIdx >= 0) {
+        const hdr = schedRows[headerRowIdx].map(c => String(c || '').trim());
+        const findCol = rx => hdr.findIndex(h => rx.test(h));
+        const dCol = findCol(/^일자$|^일차$/);
+        const dtCol = findCol(/^날짜$/);
+        const tCol = findCol(/^시간$/);
+        const cCol = findCol(/^구분$|^유형$|^카테고리$/);
+        const tiCol = findCol(/^일정$|^제목$|^내용$|^활동$/);
+        const pCol = findCol(/^장소|^위치|^식당/);
+        const sCol = findCol(/^예약/);
+        const costCol = findCol(/^예산\(엔\)|^예상비용|^비용/);
+        const trCol = findCol(/^이동수단|^교통/);
+        const mCol = findCol(/^메모|^비고|^설명/);
+        colMap = {
+          day: dCol,
+          date: dtCol,
+          time: tCol >= 0 ? tCol : 0,
+          cat: cCol >= 0 ? cCol : 1,
+          title: tiCol >= 0 ? tiCol : 2,
+          place: pCol >= 0 ? pCol : 3,
+          status: sCol,
+          cost: costCol,
+          transport: trCol,
+          memo: mCol >= 0 ? mCol : (pCol >= 0 ? pCol + 1 : 4)
+        };
+      }
 
       // Parse schedule sheet rows
       let currentDay = null;
       let currentParty = 'all';
       let dayCounter = 0;
       const wdNames = ['일', '월', '화', '수', '목', '금', '토'];
+      const dayByKey = new Map();
+
+      const ensureDay = (dayLabelRaw, dateRaw, headerFullText) => {
+        const key = `${dayLabelRaw}|${dateRaw}`;
+        if (dayByKey.has(key)) return dayByKey.get(key);
+        dayCounter++;
+        let dateStr = '';
+        let wd = '';
+        let mo = null;
+        let dy = null;
+        const isoM = String(dateRaw || '').match(/(20\d{2})-(\d{1,2})-(\d{1,2})/);
+        const mdM = `${dayLabelRaw} ${dateRaw}`.match(/(\d{1,2})\s*[\/.\-월]\s*(\d{1,2})/);
+        if (isoM) {
+          mo = parseInt(isoM[2], 10);
+          dy = parseInt(isoM[3], 10);
+          dateStr = `${isoM[1]}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+        } else if (mdM) {
+          mo = parseInt(mdM[1], 10);
+          dy = parseInt(mdM[2], 10);
+          dateStr = `${baseYear}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+        }
+        if (dateStr) {
+          const dt = parseIsoDateLocal(dateStr);
+          wd = dt ? wdNames[dt.getDay()] : '';
+        }
+        const subParts = String(headerFullText || '').split(/[—–]/);
+        const dayObj = {
+          id: `day${dayCounter}`,
+          dateStr,
+          weekday: wd,
+          label: dayLabelRaw && /일차|Day/i.test(dayLabelRaw) ? dayLabelRaw.trim() : (dateStr ? `${mo}/${dy}(${wd}) · ${dayCounter}일차` : `Day ${dayCounter}`),
+          subtitle: subParts.length > 1 ? subParts.slice(1).join(' - ').trim() : (dayLabelRaw || `${dayCounter}일차 일정`),
+          items: []
+        };
+        data.days.push(dayObj);
+        dayByKey.set(key, dayObj);
+        return dayObj;
+      };
+
       schedRows.forEach((row, rIdx) => {
         const c0 = String(row[0] || '').trim();
-        const c1 = String(row[1] || '').trim();
-        const c2 = String(row[2] || '').trim();
-        const c3 = String(row[3] || '').trim();
-        const c4 = String(row[4] || '').trim();
-        if (!c0 && !c2) return;
-        if (rIdx <= 2 && /시간|구분|일정/.test(c0 + c1 + c2)) return;
-        if (/영업시간은|★는 예약/.test(c0)) return;
+        const rowJoined = row.map(x => String(x || '').trim()).filter(Boolean).join(' ');
+        if (!rowJoined) return;
+        if (rIdx <= 1 && !/일차|Day\s*\d/i.test(c0)) return;
+        if (rIdx === headerRowIdx) return;
+        if (/^시간$|^일자$/.test(c0) && /일정|구분/.test(rowJoined)) return;
+        if (/영업시간은|★는 예약|총 일정 예상 비용|숙소 ·|✈ 출국편|✈ 귀국편/.test(c0)) return;
 
-        // Detect Day header row e.g. "1일차 4/1(목) 1인 — 혼자 하카타"
+        // Detect Day header banner row e.g. "1일차 4/1(목) 1인 — 혼자 하카타" or "4/1(목) · 1일차"
+        const nonEmptyCount = row.filter(x => String(x || '').trim() !== '').length;
         const dayHeaderM = c0.match(/(?:(\d+)\s*일차|Day\s*(\d+))[\s\S]*?(?:(\d{1,2})\s*[\/.\-월]\s*(\d{1,2}))?/i);
-        if (dayHeaderM && !c1 && !c2) {
-          dayCounter++;
-          const mo = dayHeaderM[3] ? parseInt(dayHeaderM[3], 10) : null;
-          const dy = dayHeaderM[4] ? parseInt(dayHeaderM[4], 10) : null;
-          let dateStr = '';
-          let wd = '';
-          if (mo && dy) {
-            dateStr = `${baseYear}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
-            const dt = parseIsoDateLocal(dateStr);
-            wd = dt ? wdNames[dt.getDay()] : '';
-          }
+        if (dayHeaderM && nonEmptyCount <= 2) {
           const partyM = c0.match(/(\d)\s*인/);
           currentParty = partyM && ['1', '2', '4'].includes(partyM[1]) ? partyM[1] : 'all';
-          const subM = c0.split(/[—–-]/);
-          currentDay = {
-            id: `day${dayCounter}`,
-            dateStr,
-            weekday: wd,
-            label: dateStr ? `${mo}/${dy}(${wd}) · ${dayCounter}일차` : `Day ${dayCounter}`,
-            subtitle: subM.length > 1 ? subM.slice(1).join(' - ').trim() : c0,
-            items: []
-          };
-          data.days.push(currentDay);
+          currentDay = ensureDay(c0.split(/[—–]/)[0].trim(), c0, c0);
           return;
         }
 
-        if (!currentDay && c2) {
-          dayCounter = 1;
-          currentDay = { id: 'day1', dateStr: '', weekday: '', label: 'Day 1', subtitle: '1일차 일정', items: [] };
-          data.days.push(currentDay);
+        // Row with explicit Day/Date column (e.g. re-imported exported Excel)
+        if (colMap.day >= 0) {
+          const dVal = String(row[colMap.day] || '').trim();
+          const dtVal = colMap.date >= 0 ? String(row[colMap.date] || '').trim() : '';
+          if (dVal && !/^일자$/.test(dVal)) {
+            currentDay = ensureDay(dVal, dtVal, dVal);
+          }
         }
-        if (!currentDay || !c2) return;
 
-        // Extract time(s)
-        const times = [...c0.matchAll(/(\d{1,2}):(\d{2})/g)].map(m => `${String(parseInt(m[1], 10)).padStart(2, '0')}:${m[2]}`);
-        const cat = mapCat(c1, c2 + ' ' + c3);
-        let itemTime = times[0] || (/오전/.test(c0) ? '09:30' : (/오후/.test(c0) ? '14:00' : '12:00'));
+        const timeRaw = String(row[colMap.time] || '').trim();
+        const catRaw = colMap.cat >= 0 ? String(row[colMap.cat] || '').trim() : '';
+        const titleRaw = String(row[colMap.title] || '').trim();
+        const placeRaw = colMap.place >= 0 && colMap.place !== colMap.title ? String(row[colMap.place] || '').trim() : '';
+        const statusRaw = colMap.status >= 0 ? String(row[colMap.status] || '').trim() : '';
+        const costRaw = colMap.cost >= 0 ? String(row[colMap.cost] || '').trim() : '';
+        const transRaw = colMap.transport >= 0 ? String(row[colMap.transport] || '').trim() : '';
+        const memoRaw = colMap.memo >= 0 && colMap.memo !== colMap.place ? String(row[colMap.memo] || '').trim() : '';
+
+        if (!titleRaw || titleRaw === '(등록된 일정 없음)' || /^일정$/.test(titleRaw)) return;
+        if (!currentDay) {
+          currentDay = ensureDay('Day 1', '', '1일차 일정');
+        }
+
+        const times = [...timeRaw.matchAll(/(\d{1,2}):(\d{2})/g)].map(m => `${String(parseInt(m[1], 10)).padStart(2, '0')}:${m[2]}`);
+        const combinedText = `${titleRaw} ${placeRaw} ${memoRaw}`;
+        const cat = inferExcelCategory(catRaw, combinedText);
+        let itemTime = times[0] || (/오전/.test(timeRaw) ? '09:30' : (/오후/.test(timeRaw) ? '14:00' : '12:00'));
         let flightInfo = null;
         let placeId = '';
-        const combinedText = `${c2} ${c3} ${c4}`;
+
+        // Extract JPY cost from cost column or budget keyword match
+        let itemCostJpy = 0;
+        const costNumM = costRaw.replace(/,/g, '').match(/¥?\s*(\d{3,6})/);
+        if (costNumM) itemCostJpy = parseInt(costNumM[1], 10);
+        if (!itemCostJpy) {
+          const kwCost = costByKeyword.find(c => titleRaw.includes(c.key) || placeRaw.includes(c.key));
+          if (kwCost) itemCostJpy = kwCost.cost;
+        }
+
+        const bookingStatus = inferExcelBookingStatus(statusRaw, `${placeRaw} ${memoRaw}`);
+        const transportMode = inferExcelTransportMode(transRaw, `${placeRaw} ${memoRaw}`);
 
         if (cat === '항공편') {
-          const parsedLegs = parseFlightReservationText(`${c0} ${c2} ${c3} ${c4}`);
+          const parsedLegs = parseFlightReservationText(`${timeRaw} ${titleRaw} ${placeRaw} ${memoRaw}`);
           const leg = parsedLegs[0];
-          const isInbound = leg ? leg.direction === 'inbound' : (/후쿠오카\s*[→\-]|귀국|입국/.test(combinedText));
+          const isInbound = leg ? leg.direction === 'inbound' : (/후쿠오카\s*[→\-]|출발|귀국|입국/.test(timeRaw + ' ' + combinedText) && !/인천\s*[T\d\s]*[→\-]|청주\s*[→\-]|김포\s*[→\-]/.test(combinedText));
           const depT = times[0] || (leg && leg.departure) || itemTime;
           const arrT = times[1] || (leg && leg.arrival) || '';
           itemTime = isInbound ? depT : (arrT || depT);
-          placeId = detectAirportPlaceIdFromRoute(combinedText) || (JAPAN_CITY_CONFIG[data.cityKey]?.airportIds?.[0] || 'airport_fuk');
+          placeId = detectAirportPlaceIdFromRoute(combinedText) || (cityCfg.airportIds && cityCfg.airportIds[0]) || 'airport_fuk';
           flightInfo = {
             direction: isInbound ? 'inbound' : 'outbound',
             date: currentDay.dateStr || '',
-            flightNo: (leg && leg.flightNo) || (combinedText.match(/\b([A-Z0-9]{2}\d{2,4})\b/)?.[1] || ''),
+            flightNo: (leg && leg.flightNo) || (combinedText.match(/([A-Z0-9]{2}\d{2,4})/)?.[1] || ''),
             departure: depT,
             arrival: arrT,
-            route: (leg && leg.route) || c2,
-            terminal: (leg && leg.terminal) || c3
+            route: (leg && leg.route) || titleRaw,
+            terminal: (leg && leg.terminal) || placeRaw
           };
-        } else {
-          // Match restaurant from booking sheet if any
-          const matchedRest = data.restaurants.find(r => {
+        } else if (cat === '숙소') {
+          const hotelClean = extractCleanVenueName(titleRaw, placeRaw) || titleRaw;
+          let matchedStay = data.hotelStays.find(s => s.name.includes(hotelClean) || hotelClean.includes(s.name));
+          if (!matchedStay && hotelClean.length >= 2 && !/짐\s*찾|짐\s*맡|휴식/.test(hotelClean)) {
+            const known = findKnownPlaceInArchive(hotelClean, data.cityKey);
+            const hasCoords = known && validCoords(known);
+            matchedStay = {
+              id: generateShareKey('stay'),
+              name: hotelClean,
+              address: (known && known.address) || placeRaw || `${cityCfg.nameKo} 숙소`,
+              lat: hasCoords ? known.lat : cityCfg.center[0],
+              lng: hasCoords ? known.lng : cityCfg.center[1],
+              locationUnverified: !hasCoords,
+              checkInDayId: currentDay.id,
+              checkInTime: itemTime || '15:00',
+              checkOutDayId: currentDay.id,
+              checkOutTime: '11:00'
+            };
+            data.hotelStays.push(matchedStay);
+            if (data.hotelStays.length === 1) {
+              data.hotel = { id: matchedStay.id, name: matchedStay.name, address: matchedStay.address, lat: matchedStay.lat, lng: matchedStay.lng };
+            }
+          }
+          if (matchedStay) {
+            if (/체크아웃/i.test(titleRaw)) {
+              matchedStay.checkOutDayId = currentDay.id;
+              matchedStay.checkOutTime = itemTime || '11:00';
+            }
+            placeId = matchedStay.id;
+          }
+        } else if (cat !== '이동') {
+          // Match existing restaurant from booking sheet or previously created from schedule
+          const cleanVenue = extractCleanVenueName(titleRaw, placeRaw);
+          let matchedRest = data.restaurants.find(r => {
             const base = r.name.split('/')[0].trim();
-            return c2.includes(base) || base.includes(c2.split(/[—–-]/)[0].trim());
+            return (cleanVenue && (base.includes(cleanVenue) || cleanVenue.includes(base))) || titleRaw.includes(base);
           });
-          if (matchedRest) placeId = matchedRest.id;
+          if (!matchedRest && cleanVenue && cleanVenue.length >= 2) {
+            const known = findKnownPlaceInArchive(cleanVenue, data.cityKey);
+            const parsedCat = parseRestaurantInputText(`${cleanVenue} ${placeRaw} ${memoRaw}`);
+            const hasCoords = known && validCoords(known);
+            matchedRest = {
+              id: generateShareKey('r'),
+              name: cleanVenue,
+              category: parsedCat.category || (known && known.category) || cat,
+              placeType: inferExcelPlaceType(cat, combinedText),
+              area: parsedCat.area || (known && known.area) || `${cityCfg.nameKo} 권역`,
+              saved: true,
+              savedLists: ['엑셀 가져오기'],
+              rating: '엑셀 일정 연동',
+              hours: parsedCat.hours || (known && known.hours) || '영업시간 확인 필요',
+              ...parseOpeningHours(parsedCat.hours || (known && known.hours) || ''),
+              bookable: bookingStatus === '예약필요' ? '사전예약 권장' : '확인 필요',
+              bookingStatus,
+              bookingUrl: '',
+              reservationUrl: '',
+              mapsUrl: (known && known.mapsUrl) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanVenue + ' ' + cityCfg.nameKo)}`,
+              costJpy: itemCostJpy || (known && known.costJpy) || 0,
+              drinks: (known && known.drinks) || '확인 필요',
+              partySizes: ['1', '2', '4'],
+              lat: hasCoords ? known.lat : null,
+              lng: hasCoords ? known.lng : null,
+              locationUnverified: !hasCoords,
+              memo: [placeRaw, memoRaw].filter(Boolean).join(' · ')
+            };
+            data.restaurants.push(matchedRest);
+          }
+          if (matchedRest) {
+            placeId = matchedRest.id;
+            if (!itemCostJpy && matchedRest.costJpy) itemCostJpy = matchedRest.costJpy;
+          }
         }
 
-        const bookingStatus = /발권\s*완료|예약\s*완료|확정/.test(c4) ? '예약완료'
-          : (/★|예약\s*필요|예약\s*권장|전화\s*예약/.test(c4) ? '예약필요'
-          : (/예약\s*불가|대기/.test(c4) ? '현장대기' : '불필요'));
+        const itemPartyM = `${titleRaw} ${memoRaw}`.match(/(\d)\s*인/);
+        const itemParty = cat === '항공편' ? 'all' : (itemPartyM && ['1', '2', '4'].includes(itemPartyM[1]) ? itemPartyM[1] : currentParty);
 
         currentDay.items.push({
           id: generateShareKey('s'),
           time: itemTime,
-          partySize: cat === '항공편' ? 'all' : currentParty,
+          partySize: itemParty,
           placeId,
-          title: c2,
+          title: titleRaw,
           category: cat,
-          transportMode: /택시/.test(c3 + c4) ? 'taxi' : (/지하철/.test(c3 + c4) ? 'subway' : (/도보/.test(c3 + c4) ? 'walk' : 'auto')),
+          transportMode,
           bookingStatus,
-          memo: [c3, c4].filter(Boolean).join(' · '),
+          costJpy: itemCostJpy || 0,
+          memo: [placeRaw && placeRaw !== titleRaw ? placeRaw : '', memoRaw].filter(Boolean).join(' · '),
           flightInfo
         });
       });
+
+      // Ensure at least one default stay if none detected
+      if (!data.hotelStays.length && data.hotel) {
+        data.hotelStays.push({
+          id: data.hotel.id || 'stay_default',
+          name: data.hotel.name,
+          address: data.hotel.address,
+          lat: data.hotel.lat,
+          lng: data.hotel.lng,
+          checkInDayId: data.days[0] ? data.days[0].id : 'day1',
+          checkInTime: '15:00',
+          checkOutDayId: data.days.length ? data.days[data.days.length - 1].id : 'day1',
+          checkOutTime: '11:00'
+        });
+      }
 
       // Parse checklist sheet
       let inTodo = false;
@@ -8455,15 +8681,25 @@
         const c1 = String(row[1] || '').trim();
         const c2 = String(row[2] || '').trim();
         const c3 = String(row[3] || '').trim();
-        if (/^할\s*일$/.test(c0)) { inTodo = true; return; }
-        if (inTodo && /^시점$/.test(c0)) return;
-        if (inTodo && c1) {
-          data.checklist.push({
-            id: generateShareKey('c'),
-            category: /예약/.test(c1) ? '예약' : (/현금|엔화|환전/.test(c1) ? '결제·환전' : (/체크인|Visit Japan/.test(c1) ? '이동·통신' : '준비물')),
-            text: `${c0 ? '[' + c0 + '] ' : ''}${c1}${c3 ? ' (' + c3 + ')' : ''}`,
-            done: /완료/.test(c2) && !/미완료/.test(c2)
-          });
+        if (/^할\s*일$|^완료$/.test(c0)) { inTodo = true; return; }
+        if (inTodo && /^시점$|^구분$/.test(c0)) return;
+        if (inTodo && (c1 || c2)) {
+          const isExportedCheck = /^(?:☑\s*)?완료$|^(?:☐\s*)?미완료$/.test(c0);
+          if (isExportedCheck) {
+            data.checklist.push({
+              id: generateShareKey('c'),
+              category: c1 || '준비물',
+              text: c2 || c1,
+              done: /완료/.test(c0) && !/미완료/.test(c0)
+            });
+          } else if (c1) {
+            data.checklist.push({
+              id: generateShareKey('c'),
+              category: /예약/.test(c1) ? '예약' : (/현금|엔화|환전/.test(c1) ? '결제·환전' : (/체크인|Visit Japan/.test(c1) ? '이동·통신' : '준비물')),
+              text: `${c0 ? '[' + c0 + '] ' : ''}${c1}${c3 ? ' (' + c3 + ')' : ''}`,
+              done: /완료/.test(c2) && !/미완료/.test(c2)
+            });
+          }
         }
       });
 
@@ -8482,9 +8718,52 @@
         dateRange: formatTripDateRangeText(startDate, endDate),
         subtitle: tripSubtitle || `${data.days.length}일 일정`,
         description: `${filename}에서 자동 가져온 여행 일정`,
-        tags: ['일본', JAPAN_CITY_CONFIG[data.cityKey]?.nameKo || '일본', '엑셀가져오기'],
+        tags: ['일본', cityCfg.nameKo || '일본', '엑셀가져오기'],
         data
       };
+    }
+
+    async function enrichImportedTripLocations(trip) {
+      if (!trip || !trip.data) return 0;
+      const d = trip.data;
+      const unverifiedRests = (d.restaurants || []).filter(r => !validCoords(r) || r.locationUnverified).slice(0, 18);
+      const unverifiedStays = (d.hotelStays || []).filter(s => s.locationUnverified).slice(0, 4);
+      const total = unverifiedRests.length + unverifiedStays.length;
+      if (!total) return 0;
+
+      let resolved = 0;
+      for (const s of unverifiedStays) {
+        const cleanName = extractCleanVenueName(s.name, '');
+        if (!cleanName) continue;
+        const pos = await geocodeRestaurantNameQuick(cleanName);
+        if (pos && validCoords(pos)) {
+          s.lat = pos.lat;
+          s.lng = pos.lng;
+          s.locationUnverified = false;
+          if (d.hotel && d.hotel.id === s.id) {
+            d.hotel.lat = pos.lat;
+            d.hotel.lng = pos.lng;
+          }
+          resolved++;
+        }
+        await new Promise(r => setTimeout(r, 250));
+      }
+      for (const r of unverifiedRests) {
+        const cleanName = extractCleanVenueName(r.name, '');
+        if (!cleanName) continue;
+        const pos = await geocodeRestaurantNameQuick(cleanName);
+        if (pos && validCoords(pos)) {
+          r.lat = pos.lat;
+          r.lng = pos.lng;
+          r.locationUnverified = false;
+          resolved++;
+        }
+        await new Promise(r => setTimeout(r, 250));
+      }
+      if (resolved > 0) {
+        renderAll();
+      }
+      return resolved;
     }
 
     document.getElementById('importExcelInput').addEventListener('change', async e => {
@@ -8510,7 +8789,13 @@
         archive.screen = 'trip';
         closeModal('dataModal');
         renderAll();
-        showToast(`✅ '${newTrip.name}' 엑셀 일정을 새 여행으로 추가했습니다! (${newTrip.data.days.length}일 · 일정 ${newTrip.data.days.reduce((a, d) => a + d.items.length, 0)}건)`);
+        const itemCnt = newTrip.data.days.reduce((a, d) => a + d.items.length, 0);
+        showToast(`✅ '${newTrip.name}' 일정을 불러왔습니다 (${newTrip.data.days.length}일 · ${itemCnt}건). 미확인 장소 좌표를 자동 검색 중...`);
+        enrichImportedTripLocations(newTrip).then(found => {
+          if (found > 0) {
+            showToast(`📍 엑셀 장소 ${found}곳의 지도 좌표와 이동경로를 자동 연결했습니다!`);
+          }
+        }).catch(() => {});
       } catch (err) {
         console.error('Excel import error:', err);
         showToast('엑셀 파일을 읽는 중 오류가 발생했습니다. .xlsx 또는 .csv 파일인지 확인해 주세요.');
@@ -8574,17 +8859,13 @@
       return String((it && it.time) || '');
     }
 
-    function getExportPlaceName(it, restMap, stayMap, dayDate = '') {
+    function getExportPlaceName(it, restMap, stayMap) {
       if (!it) return '';
-      if (it.flightInfo) {
-        const fi = it.flightInfo;
-        const route = normalizeFlightRouteByDirection(fi.route, fi.direction, fi.flightNo, fi.date || dayDate);
-        if (route) return route;
-      }
       const pid = it.placeId;
       if (pid && restMap.has(pid)) return restMap.get(pid).name || '';
       if (pid && stayMap.has(pid)) return stayMap.get(pid).name || '';
       if (pid && typeof JAPAN_AIRPORTS_DB !== 'undefined' && JAPAN_AIRPORTS_DB[pid]) return JAPAN_AIRPORTS_DB[pid].name || '';
+      if (it.flightInfo && it.flightInfo.route) return it.flightInfo.route;
       return it.locationName || '';
     }
 
@@ -8607,7 +8888,7 @@
             list.push({
               direction: fi.direction === 'inbound' ? '귀국편' : '출국편',
               name: fi.flightNo || it.title || '항공편',
-              route: normalizeFlightRouteByDirection(fi.route, fi.direction, fi.flightNo, fi.date || day.dateStr),
+              route: fi.route || '',
               when: `${fi.date || day.dateStr || ''} ${(fi.departure || '')}${fi.departure && fi.arrival ? ' → ' : ''}${fi.arrival || it.time || ''}`.trim(),
               memo: [fi.terminal, it.memo].filter(Boolean).join(' · ')
             });
@@ -8619,7 +8900,7 @@
           list.push({
             direction: fl.direction === 'inbound' ? '귀국편' : '출국편',
             name: [fl.airline, fl.flightNo].filter(Boolean).join(' ') || '항공편',
-            route: normalizeFlightRouteByDirection([fl.from, fl.to].filter(Boolean).join(' → '), fl.direction, fl.flightNo, fl.date),
+            route: `${fl.from || ''} → ${fl.to || ''}`,
             when: `${fl.date || ''} ${fl.departTime || ''}~${fl.arriveTime || ''}`.trim(),
             memo: fl.memo || ''
           });
@@ -8825,7 +9106,7 @@
             } else {
               items.forEach((it, idx) => {
                 const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
-                const placeName = getExportPlaceName(it, restMap, stayMap, day.dateStr || day.date || "");
+                const placeName = getExportPlaceName(it, restMap, stayMap);
                 const jpy = Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0;
                 const krw = Math.round((jpy * rate) / 100);
                 const costText = jpy > 0 ? `¥${jpy.toLocaleString()}\n(${krw.toLocaleString()}원)` : '-';
@@ -9004,7 +9285,6 @@
         const schedRows = [
           [`${trip.name || '여행 일정'} (${trip.dateRange || ''})`],
           [`${pfLabel} · 환율 100엔=${rate}원 · 총 예상 비용 ¥${totalSchedJpy.toLocaleString()} (약 ${totalSchedKrw.toLocaleString()}원)`],
-          ...flights.map(f => [`${f.direction} · ${f.name}`, f.route, f.when]),
           [],
           ['일자', '날짜', '시간', '구분', '일정', '장소', '예약', '예산(엔)', '예산(원)', '메모']
         ];
@@ -9018,7 +9298,7 @@
               getExportItemTimeLabel(it),
               it.category || '',
               it.title || '',
-              getExportPlaceName(it, restMap, stayMap, day.dateStr || day.date || ""),
+              getExportPlaceName(it, restMap, stayMap),
               (linkedRest && linkedRest.bookingStatus) || it.bookingStatus || '',
               jpy,
               Math.round((jpy * rate) / 100),
@@ -9109,7 +9389,7 @@
         } else {
           items.forEach((it, rIdx) => {
             const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
-            const placeName = getExportPlaceName(it, restMap, stayMap, day.dateStr || day.date || "");
+            const placeName = getExportPlaceName(it, restMap, stayMap);
             const jpy = Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0;
             const krw = Math.round((jpy * rate) / 100);
             const costStr = jpy > 0 ? `¥${jpy.toLocaleString()}<br/><span style="color:#64748b;font-size:10px;">(${krw.toLocaleString()}원)</span>` : '-';
@@ -9259,7 +9539,7 @@
               }
               const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
               const catStyle = getExportCategoryStyle(it.category);
-              const placeName = getExportPlaceName(it, restMap, stayMap, day.dateStr || day.date || "");
+              const placeName = getExportPlaceName(it, restMap, stayMap);
               const jpy = Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0;
 
               // Time pill
