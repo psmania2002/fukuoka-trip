@@ -8504,8 +8504,101 @@
     }
 
     function formatExportPartyLabel(partySize) {
-      if (!partySize || partySize === 'all') return '전체';
+      if (!partySize || partySize === 'all') return '전원';
       return `${partySize}인`;
+    }
+
+    function parseExportTimeMinutes(timeStr) {
+      const m = String(timeStr || '').trim().match(/(\d{1,2})\s*:\s*(\d{2})/);
+      if (!m) return 9999;
+      return (parseInt(m[1], 10) * 60) + parseInt(m[2], 10);
+    }
+
+    function getSortedExportDays(d) {
+      const days = Array.isArray(d && d.days) ? d.days.slice() : [];
+      return days
+        .map((day, origIdx) => ({ day, origIdx }))
+        .sort((a, b) => {
+          const da = String(a.day.dateStr || a.day.date || '');
+          const db = String(b.day.dateStr || b.day.date || '');
+          if (da && db && da !== db) return da.localeCompare(db);
+          return a.origIdx - b.origIdx;
+        })
+        .map(({ day }) => ({
+          ...day,
+          sortedItems: (Array.isArray(day.items) ? day.items.slice() : [])
+            .map((it, idx) => ({ it, idx }))
+            .sort((a, b) => {
+              const ma = parseExportTimeMinutes(a.it.time);
+              const mb = parseExportTimeMinutes(b.it.time);
+              if (ma !== mb) return ma - mb;
+              const ta = String(a.it.time || '');
+              const tb = String(b.it.time || '');
+              if (ta !== tb) return ta.localeCompare(tb);
+              return a.idx - b.idx;
+            })
+            .map(({ it }) => it)
+        }));
+    }
+
+    function getExportItemTimeLabel(it) {
+      if (it && it.flightInfo) {
+        if (it.flightInfo.direction === 'inbound') {
+          return `출발 ${it.flightInfo.departure || it.time || ''}`.trim();
+        }
+        return `도착 ${it.flightInfo.arrival || it.time || ''}`.trim();
+      }
+      return String((it && it.time) || '');
+    }
+
+    function getExportPlaceName(it, restMap, stayMap) {
+      if (!it) return '';
+      const pid = it.placeId;
+      if (pid && restMap.has(pid)) return restMap.get(pid).name || '';
+      if (pid && stayMap.has(pid)) return stayMap.get(pid).name || '';
+      if (pid && typeof JAPAN_AIRPORTS_DB !== 'undefined' && JAPAN_AIRPORTS_DB[pid]) return JAPAN_AIRPORTS_DB[pid].name || '';
+      if (it.flightInfo && it.flightInfo.route) return it.flightInfo.route;
+      return it.locationName || '';
+    }
+
+    function getExportStayPeriod(s, dayMap) {
+      if (!s) return '전 일정';
+      if (s.checkIn || s.checkOut) return [s.checkIn, s.checkOut].filter(Boolean).join(' ~ ');
+      const inDay = s.checkInDayId && dayMap.get(s.checkInDayId);
+      const outDay = s.checkOutDayId && dayMap.get(s.checkOutDayId);
+      const inStr = [inDay ? (inDay.dateStr || inDay.label) : '', s.checkInTime || ''].filter(Boolean).join(' ');
+      const outStr = [outDay ? (outDay.dateStr || outDay.label) : '', s.checkOutTime || ''].filter(Boolean).join(' ');
+      return [inStr, outStr].filter(Boolean).join(' ~ ') || '전 일정';
+    }
+
+    function collectExportFlights(d, sortedDays) {
+      const list = [];
+      sortedDays.forEach(day => {
+        day.sortedItems.forEach(it => {
+          if (it.category === '항공편' || it.flightInfo) {
+            const fi = it.flightInfo || {};
+            list.push({
+              direction: fi.direction === 'inbound' ? '귀국편' : '출국편',
+              name: fi.flightNo || it.title || '항공편',
+              route: fi.route || '',
+              when: `${fi.date || day.dateStr || ''} ${(fi.departure || '')}${fi.departure && fi.arrival ? ' → ' : ''}${fi.arrival || it.time || ''}`.trim(),
+              memo: [fi.terminal, it.memo].filter(Boolean).join(' · ')
+            });
+          }
+        });
+      });
+      if (!list.length && Array.isArray(d.flights)) {
+        d.flights.forEach(fl => {
+          list.push({
+            direction: fl.direction === 'inbound' ? '귀국편' : '출국편',
+            name: [fl.airline, fl.flightNo].filter(Boolean).join(' ') || '항공편',
+            route: `${fl.from || ''} → ${fl.to || ''}`,
+            when: `${fl.date || ''} ${fl.departTime || ''}~${fl.arriveTime || ''}`.trim(),
+            memo: fl.memo || ''
+          });
+        });
+      }
+      return list;
     }
 
     function formatExportPlaceType(r) {
@@ -8532,39 +8625,46 @@
       try {
         const d = trip.data;
         const rate = Number(d.jpyRate) || 920;
+        const sortedDays = getSortedExportDays(d);
+        const dayMap = new Map(sortedDays.map(day => [day.id, day]));
         const restMap = new Map((d.restaurants || []).map(r => [r.id, r]));
         const stayMap = new Map((d.hotelStays || []).map(s => [s.id, s]));
+        const flights = collectExportFlights(d, sortedDays);
 
-        // Sheet 1: 일정표 (compatible with parseExcelWorkbookToTrip)
+        // Sheet 1: 일정표 (chronologically sorted, compatible with parseExcelWorkbookToTrip)
         const schedRows = [
           [`${trip.name || '여행 일정'} (${trip.dateRange || ''})`],
           [`기준 환율: 100엔 = ${rate}원`, `기준 숙소: ${(d.hotel && d.hotel.name) || ''}`, trip.subtitle || ''],
           [],
-          ['일자', '날짜', '시간', '일정', '인원', '장소/숙소', '예산(엔)', '예산(원)', '이동수단', '메모']
+          ['일자', '날짜', '시간', '구분', '일정', '인원', '장소/숙소', '예약상태', '예산(엔)', '예산(원)', '이동수단', '메모']
         ];
         const transportLabels = { auto: '자동', walk: '도보', subway: '지하철', bus: '버스', taxi: '택시', car: '렌터카' };
         let totalSchedJpy = 0;
 
-        (d.days || []).forEach((day, idx) => {
-          const dayLabel = day.title || `Day ${idx + 1}`;
-          const dateLabel = day.date || '';
-          const items = Array.isArray(day.items) ? day.items : [];
+        sortedDays.forEach((day, idx) => {
+          const dayLabel = day.label || day.title || `Day ${idx + 1}`;
+          const dateLabel = day.dateStr || day.date || '';
+          const items = day.sortedItems;
           if (!items.length) {
-            schedRows.push([dayLabel, dateLabel, '', '(등록된 일정 없음)', '', '', 0, 0, '', '']);
+            schedRows.push([dayLabel, dateLabel, '', '', '(등록된 일정 없음)', '', '', '', 0, 0, '', day.subtitle || '']);
           }
           items.forEach(it => {
-            const place = (it.placeId && (restMap.get(it.placeId) || stayMap.get(it.placeId))) || null;
-            const jpy = Number(it.costJpy) || 0;
+            const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
+            const placeName = getExportPlaceName(it, restMap, stayMap);
+            const jpy = Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0;
             totalSchedJpy += jpy;
             const krw = Math.round((jpy * rate) / 100);
-            const tMode = transportLabels[it.transport] || it.transport || '';
+            const status = (linkedRest && linkedRest.bookingStatus) || it.bookingStatus || '';
+            const tMode = transportLabels[it.transportMode || it.transport] || it.transportMode || it.transport || '';
             schedRows.push([
               dayLabel,
               dateLabel,
-              it.time || '',
+              getExportItemTimeLabel(it),
+              it.category || '',
               it.title || '',
               formatExportPartyLabel(it.partySize),
-              place ? place.name : (it.locationName || ''),
+              placeName,
+              status,
               jpy,
               krw,
               tMode,
@@ -8575,7 +8675,7 @@
 
         // Sheet 2: 식당 예약 / 저장 장소
         const placeRows = [
-          ['이름', '분류', '세부카테고리', '지역', '예상비용(엔)', '예상비용(원)', '예약상태', '예약링크', '구글맵 링크', '메모']
+          ['이름', '분류', '세부카테고리', '지역', '예상비용(엔)', '예상비용(원)', '예약상태', '영업시간', '예약링크', '구글맵 링크', '메모']
         ];
         (d.restaurants || []).forEach(r => {
           const jpy = Number(r.costJpy) || 0;
@@ -8588,6 +8688,7 @@
             jpy,
             krw,
             r.bookingStatus || '',
+            r.hours || '',
             r.reservationUrl || '',
             r.mapsUrl || (r.bookingUrl && isGoogleMapsLink(r.bookingUrl) ? r.bookingUrl : ''),
             r.memo || ''
@@ -8598,14 +8699,17 @@
         const budgetRows = [
           ['구분', '항목', '금액(엔)', '원화 환산(원)', '비고']
         ];
-        (d.days || []).forEach((day, idx) => {
-          const dayJpy = (day.items || []).reduce((sum, it) => sum + (Number(it.costJpy) || 0), 0);
+        sortedDays.forEach((day, idx) => {
+          const dayJpy = day.sortedItems.reduce((sum, it) => {
+            const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
+            return sum + (Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0);
+          }, 0);
           budgetRows.push([
-            day.title || `Day ${idx + 1}`,
-            `${day.date || ''} 일정 합계 (${(day.items || []).length}건)`,
+            day.label || day.title || `Day ${idx + 1}`,
+            `${day.dateStr || day.date || ''} 일정 합계 (${day.sortedItems.length}건)`.trim(),
             dayJpy,
             Math.round((dayJpy * rate) / 100),
-            ''
+            day.subtitle || ''
           ]);
         });
         budgetRows.push(['합계', '전체 일정 예상 비용', totalSchedJpy, Math.round((totalSchedJpy * rate) / 100), `환율 100엔=${rate}원 기준`]);
@@ -8613,49 +8717,43 @@
           budgetRows.push([]);
           budgetRows.push(['숙소 정보', '숙소명', '체크인~체크아웃', '주소', '메모']);
           d.hotelStays.forEach(s => {
-            budgetRows.push(['숙소', s.name || '', `${s.checkIn || ''} ~ ${s.checkOut || ''}`, s.address || '', s.memo || '']);
+            budgetRows.push(['숙소', s.name || '', getExportStayPeriod(s, dayMap), s.address || '', s.memo || '']);
           });
         }
-        if (Array.isArray(d.flights) && d.flights.length) {
+        if (flights.length) {
           budgetRows.push([]);
           budgetRows.push(['항공 정보', '편명/항공사', '노선', '출발~도착', '메모']);
-          d.flights.forEach(fl => {
-            budgetRows.push([
-              fl.direction === 'inbound' ? '귀국편' : '출국편',
-              [fl.airline, fl.flightNo].filter(Boolean).join(' '),
-              `${fl.from || ''} → ${fl.to || ''}`,
-              `${fl.date || ''} ${fl.departTime || ''} ~ ${fl.arriveTime || ''}`.trim(),
-              fl.memo || ''
-            ]);
+          flights.forEach(fl => {
+            budgetRows.push([fl.direction, fl.name, fl.route, fl.when, fl.memo]);
           });
         }
 
         // Sheet 4: 체크리스트
-        const checkRows = [['완료', '항목', '구분']];
+        const checkRows = [['완료', '구분', '항목']];
         (d.checklist || []).forEach(c => {
-          checkRows.push([c.done ? '완료' : '미완료', c.text || '', c.category || '']);
+          checkRows.push([c.done ? '완료' : '미완료', c.category || '', c.text || '']);
         });
 
         const wb = XLSX.utils.book_new();
         const wsSched = XLSX.utils.aoa_to_sheet(schedRows);
-        wsSched['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 28 }, { wch: 8 }, { wch: 24 }, { wch: 11 }, { wch: 12 }, { wch: 10 }, { wch: 36 }];
+        wsSched['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 30 }, { wch: 8 }, { wch: 24 }, { wch: 11 }, { wch: 11 }, { wch: 12 }, { wch: 10 }, { wch: 36 }];
         XLSX.utils.book_append_sheet(wb, wsSched, '일정표');
 
         const wsPlace = XLSX.utils.aoa_to_sheet(placeRows);
-        wsPlace['!cols'] = [{ wch: 24 }, { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 28 }, { wch: 28 }, { wch: 34 }];
+        wsPlace['!cols'] = [{ wch: 24 }, { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 18 }, { wch: 28 }, { wch: 28 }, { wch: 34 }];
         XLSX.utils.book_append_sheet(wb, wsPlace, '식당 예약');
 
         const wsBudget = XLSX.utils.aoa_to_sheet(budgetRows);
-        wsBudget['!cols'] = [{ wch: 14 }, { wch: 30 }, { wch: 14 }, { wch: 18 }, { wch: 30 }];
+        wsBudget['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 24 }, { wch: 24 }, { wch: 32 }];
         XLSX.utils.book_append_sheet(wb, wsBudget, '예산');
 
         const wsCheck = XLSX.utils.aoa_to_sheet(checkRows);
-        wsCheck['!cols'] = [{ wch: 10 }, { wch: 44 }, { wch: 14 }];
+        wsCheck['!cols'] = [{ wch: 10 }, { wch: 14 }, { wch: 48 }];
         XLSX.utils.book_append_sheet(wb, wsCheck, '체크리스트');
 
         const fname = `${sanitizeExportFilename(trip.name)}_일정표.xlsx`;
         XLSX.writeFile(wb, fname);
-        showToast(`✅ 엑셀 파일(${fname})을 저장했습니다.`);
+        showToast(`✅ 엑셀 파일(${fname})을 시간순으로 정렬해 저장했습니다.`);
       } catch (err) {
         console.error('Excel export error:', err);
         showToast('엑셀 파일 생성 중 오류가 발생했습니다.');
@@ -8665,11 +8763,16 @@
     function buildTripDocumentHtml(trip, forWord = false) {
       const d = trip.data || {};
       const rate = Number(d.jpyRate) || 920;
+      const sortedDays = getSortedExportDays(d);
+      const dayMap = new Map(sortedDays.map(day => [day.id, day]));
       const restMap = new Map((d.restaurants || []).map(r => [r.id, r]));
       const stayMap = new Map((d.hotelStays || []).map(s => [s.id, s]));
       const stays = Array.isArray(d.hotelStays) && d.hotelStays.length ? d.hotelStays : (d.hotel && d.hotel.name ? [d.hotel] : []);
-      const flights = Array.isArray(d.flights) ? d.flights : [];
-      const totalSchedJpy = (d.days || []).reduce((acc, day) => acc + (day.items || []).reduce((s, it) => s + (Number(it.costJpy) || 0), 0), 0);
+      const flights = collectExportFlights(d, sortedDays);
+      const totalSchedJpy = sortedDays.reduce((acc, day) => acc + day.sortedItems.reduce((s, it) => {
+        const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
+        return s + (Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0);
+      }, 0), 0);
       const totalSchedKrw = Math.round((totalSchedJpy * rate) / 100);
 
       const tblStyle = forWord
@@ -8693,37 +8796,40 @@
 
       if (stays.length || flights.length) {
         htmlParts.push(`<h2 style="font-size:14px;font-weight:700;margin:14px 0 6px 0;color:#0f172a;">숙소 및 항공 정보</h2>`);
-        htmlParts.push(`<table style="${tblStyle}"><thead><tr><th style="${thStyle}width:14%;">구분</th><th style="${thStyle}width:28%;">숙소명 / 항공편</th><th style="${thStyle}width:24%;">일정 / 노선</th><th style="${thStyle}">주소 / 메모</th></tr></thead><tbody>`);
+        htmlParts.push(`<table style="${tblStyle}"><thead><tr><th style="${thStyle}width:12%;">구분</th><th style="${thStyle}width:28%;">숙소명 / 항공편</th><th style="${thStyle}width:26%;">일정 / 노선</th><th style="${thStyle}">주소 / 메모</th></tr></thead><tbody>`);
         stays.forEach(s => {
-          const period = [s.checkIn, s.checkOut].filter(Boolean).join(' ~ ');
-          htmlParts.push(`<tr><td style="${tdStyle}">숙소</td><td style="${tdStyle}"><strong>${esc(s.name || '')}</strong></td><td style="${tdStyle}">${esc(period || '전 일정')}</td><td style="${tdStyle}">${esc([s.address, s.memo].filter(Boolean).join(' · '))}</td></tr>`);
+          htmlParts.push(`<tr><td style="${tdStyle}">숙소</td><td style="${tdStyle}"><strong>${esc(s.name || '')}</strong></td><td style="${tdStyle}">${esc(getExportStayPeriod(s, dayMap))}</td><td style="${tdStyle}">${esc([s.address, s.memo].filter(Boolean).join(' · '))}</td></tr>`);
         });
         flights.forEach(fl => {
-          const dir = fl.direction === 'inbound' ? '귀국편' : '출국편';
-          const name = [fl.airline, fl.flightNo].filter(Boolean).join(' ');
-          const route = `${fl.from || ''} → ${fl.to || ''}`;
-          const when = `${fl.date || ''} ${fl.departTime || ''}~${fl.arriveTime || ''}`.trim();
-          htmlParts.push(`<tr><td style="${tdStyle}">${esc(dir)}</td><td style="${tdStyle}"><strong>${esc(name || '항공편')}</strong></td><td style="${tdStyle}">${esc(route)} (${esc(when)})</td><td style="${tdStyle}">${esc(fl.memo || '')}</td></tr>`);
+          htmlParts.push(`<tr><td style="${tdStyle}">${esc(fl.direction)}</td><td style="${tdStyle}"><strong>${esc(fl.name)}</strong></td><td style="${tdStyle}">${esc([fl.route, fl.when].filter(Boolean).join(' · '))}</td><td style="${tdStyle}">${esc(fl.memo)}</td></tr>`);
         });
         htmlParts.push(`</tbody></table>`);
       }
 
-      htmlParts.push(`<h2 style="font-size:14px;font-weight:700;margin:14px 0 6px 0;color:#0f172a;">일별 상세 타임테이블</h2>`);
-      (d.days || []).forEach((day, idx) => {
-        const items = Array.isArray(day.items) ? day.items : [];
-        const dayJpy = items.reduce((s, it) => s + (Number(it.costJpy) || 0), 0);
+      htmlParts.push(`<h2 style="font-size:14px;font-weight:700;margin:14px 0 6px 0;color:#0f172a;">일별 상세 타임테이블 (시간순)</h2>`);
+      sortedDays.forEach((day, idx) => {
+        const items = day.sortedItems;
+        const dayJpy = items.reduce((s, it) => {
+          const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
+          return s + (Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0);
+        }, 0);
         const dayKrw = Math.round((dayJpy * rate) / 100);
-        htmlParts.push(`<h3 style="font-size:13px;font-weight:700;margin:12px 0 4px 0;color:#1e293b;">${esc(day.title || `Day ${idx + 1}`)} ${day.date ? `(${esc(day.date)})` : ''} <span style="font-weight:400;color:#64748b;font-size:11px;">· ${items.length}건 · ¥${dayJpy.toLocaleString()} (약 ${dayKrw.toLocaleString()}원)</span></h3>`);
-        htmlParts.push(`<table style="${tblStyle}"><thead><tr><th style="${thStyle}width:10%;">시간</th><th style="${thStyle}width:24%;">일정</th><th style="${thStyle}width:8%;">인원</th><th style="${thStyle}width:20%;">장소</th><th style="${thStyle}width:14%;">예상비용</th><th style="${thStyle}">메모</th></tr></thead><tbody>`);
+        const dayHeading = day.label || day.title || `Day ${idx + 1}`;
+        const dateNote = day.dateStr || day.date || '';
+        htmlParts.push(`<h3 style="font-size:13px;font-weight:700;margin:12px 0 4px 0;color:#1e293b;">${esc(dayHeading)} ${dateNote && !dayHeading.includes(dateNote) ? `(${esc(dateNote)})` : ''} <span style="font-weight:400;color:#64748b;font-size:11px;">${day.subtitle ? `· ${esc(day.subtitle)} ` : ''}· ${items.length}건 · ¥${dayJpy.toLocaleString()} (약 ${dayKrw.toLocaleString()}원)</span></h3>`);
+        htmlParts.push(`<table style="${tblStyle}"><thead><tr><th style="${thStyle}width:11%;">시간</th><th style="${thStyle}width:24%;">일정</th><th style="${thStyle}width:8%;">인원</th><th style="${thStyle}width:19%;">장소</th><th style="${thStyle}width:13%;">예상비용</th><th style="${thStyle}">메모 / 예약</th></tr></thead><tbody>`);
         if (!items.length) {
           htmlParts.push(`<tr><td colspan="6" style="${tdStyle}color:#94a3b8;text-align:center;">등록된 일정이 없습니다.</td></tr>`);
         } else {
           items.forEach(it => {
-            const place = (it.placeId && (restMap.get(it.placeId) || stayMap.get(it.placeId))) || null;
-            const jpy = Number(it.costJpy) || 0;
+            const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
+            const placeName = getExportPlaceName(it, restMap, stayMap);
+            const jpy = Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0;
             const krw = Math.round((jpy * rate) / 100);
             const costStr = jpy > 0 ? `¥${jpy.toLocaleString()} (${krw.toLocaleString()}원)` : '-';
-            htmlParts.push(`<tr><td style="${tdStyle}white-space:nowrap;"><strong>${esc(it.time || '')}</strong></td><td style="${tdStyle}"><strong>${esc(it.title || '')}</strong></td><td style="${tdStyle}white-space:nowrap;">${esc(formatExportPartyLabel(it.partySize))}</td><td style="${tdStyle}">${esc(place ? place.name : (it.locationName || ''))}</td><td style="${tdStyle}white-space:nowrap;">${esc(costStr)}</td><td style="${tdStyle}">${esc(it.memo || '')}</td></tr>`);
+            const status = (linkedRest && linkedRest.bookingStatus) || it.bookingStatus || '';
+            const memoFull = [status ? `[${status}]` : '', it.memo || ''].filter(Boolean).join(' ');
+            htmlParts.push(`<tr><td style="${tdStyle}white-space:nowrap;"><strong>${esc(getExportItemTimeLabel(it))}</strong></td><td style="${tdStyle}"><strong>${esc(it.title || '')}</strong></td><td style="${tdStyle}white-space:nowrap;">${esc(formatExportPartyLabel(it.partySize))}</td><td style="${tdStyle}">${esc(placeName)}</td><td style="${tdStyle}white-space:nowrap;">${esc(costStr)}</td><td style="${tdStyle}">${esc(memoFull)}</td></tr>`);
           });
         }
         htmlParts.push(`</tbody></table>`);
@@ -8744,9 +8850,9 @@
 
       if (Array.isArray(d.checklist) && d.checklist.length) {
         htmlParts.push(`<h2 style="font-size:14px;font-weight:700;margin:16px 0 6px 0;color:#0f172a;">예약 · 준비 체크리스트 (${d.checklist.length}건)</h2>`);
-        htmlParts.push(`<table style="${tblStyle}"><thead><tr><th style="${thStyle}width:10%;">상태</th><th style="${thStyle}">항목</th></tr></thead><tbody>`);
+        htmlParts.push(`<table style="${tblStyle}"><thead><tr><th style="${thStyle}width:10%;">상태</th><th style="${thStyle}width:12%;">구분</th><th style="${thStyle}">항목</th></tr></thead><tbody>`);
         d.checklist.forEach(c => {
-          htmlParts.push(`<tr><td style="${tdStyle}text-align:center;">${c.done ? '☑ 완료' : '☐ 미완료'}</td><td style="${tdStyle}">${esc(c.text || '')}</td></tr>`);
+          htmlParts.push(`<tr><td style="${tdStyle}text-align:center;">${c.done ? '☑ 완료' : '☐ 미완료'}</td><td style="${tdStyle}">${esc(c.category || '')}</td><td style="${tdStyle}">${esc(c.text || '')}</td></tr>`);
         });
         htmlParts.push(`</tbody></table>`);
       }
@@ -8772,7 +8878,7 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast(`✅ 문서 파일(${fname})을 저장했습니다. 워드·한글에서 바로 열 수 있습니다.`);
+        showToast(`✅ 문서 파일(${fname})을 시간순으로 정렬해 저장했습니다.`);
       } catch (err) {
         console.error('Doc export error:', err);
         showToast('문서 파일 생성 중 오류가 발생했습니다.');
