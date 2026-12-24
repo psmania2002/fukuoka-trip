@@ -5638,6 +5638,20 @@
       { code: 'OKA', label: '오키나와(OKA)', country: 'JP', re: /(?:오키나와|나하(?:공항)?|\bOKA\b)/i }
     ];
 
+    function normalizeFlightRouteByDirection(route, direction, flightNo = '', date = '') {
+      const raw = String(route || '').trim();
+      const no = String(flightNo || '').replace(/\s+/g, '').toUpperCase();
+      const ymd = String(date || '').slice(0, 10);
+      if (no === 'TW225' && ymd === '2027-03-27') return '청주(CJJ) → 후쿠오카(FUK)';
+      if (no === 'TW226' && ymd === '2027-03-28') return '후쿠오카(FUK) → 청주(CJJ)';
+      const airports = AIRPORT_TOKENS.filter(ap => ap.re.test(raw));
+      if (airports.length !== 2 || !['outbound', 'inbound'].includes(direction)) return raw;
+      const kr = airports.find(ap => ap.country === 'KR');
+      const jp = airports.find(ap => ap.country === 'JP');
+      if (!kr || !jp) return raw;
+      return direction === 'inbound' ? `${jp.label} → ${kr.label}` : `${kr.label} → ${jp.label}`;
+    }
+
     function parseSingleFlightSegment(seg, defaultYear) {
       const text = String(seg || '').trim();
       if (!text) return null;
@@ -5686,6 +5700,7 @@
 
       let direction = 'outbound';
       if (/귀국|입국|복귀|오는\s*편|리턴|return|inbound/i.test(text)) direction = 'inbound';
+      else if (/출국|가는\s*편|출국편|outbound/i.test(text)) direction = 'outbound';
       else if (fromAp && toAp) {
         if (fromAp.country !== 'KR' && toAp.country === 'KR') direction = 'inbound';
         else if (fromAp.country === 'KR' && toAp.country !== 'KR') direction = 'outbound';
@@ -5699,7 +5714,7 @@
       const terminal = termParts.join(' / ');
 
       if (!flightNo && !depTime && !route && !dateStr) return null;
-      return { flightNo, date: dateStr, departure: depTime, arrival: arrTime, route, terminal, direction };
+      return { flightNo, date: dateStr, departure: depTime, arrival: arrTime, route: normalizeFlightRouteByDirection(route, direction, flightNo, dateStr), terminal, direction };
     }
 
     function parseFlightReservationText(rawText) {
@@ -5750,6 +5765,7 @@
         parsed[0].direction = 'outbound';
         parsed[1].direction = 'inbound';
       }
+      parsed.forEach(p => { p.route = normalizeFlightRouteByDirection(p.route, p.direction, p.flightNo, p.date); });
       return parsed;
     }
 
@@ -7847,7 +7863,7 @@
       const fDate = document.getElementById('schedFlightDate').value.trim();
       const fDep = (document.getElementById('schedFlightDep')?.value || '').trim();
       const fArr = document.getElementById('schedFlightArrival').value.trim();
-      const fRoute = document.getElementById('schedFlightRoute').value.trim();
+      const fRoute = normalizeFlightRouteByDirection(document.getElementById('schedFlightRoute').value, activeFlightDirMode === 'inbound' ? 'inbound' : 'outbound', fNo, fDate);
       const fTerm = document.getElementById('schedFlightTerminal').value.trim();
       const isFlight = catVal === '항공편' || !!(fNo || fRoute);
       const primaryDir = activeFlightDirMode === 'inbound' ? 'inbound' : 'outbound';
@@ -7896,7 +7912,7 @@
         const rDate = document.getElementById('schedReturnFlightDate').value.trim();
         const rDep = document.getElementById('schedReturnDepTime').value;
         const rArr = document.getElementById('schedReturnArrTime').value;
-        const rRoute = document.getElementById('schedReturnRoute').value.trim();
+        const rRoute = normalizeFlightRouteByDirection(document.getElementById('schedReturnRoute').value, 'inbound', rNo, rDate);
         const rTerm = document.getElementById('schedReturnTerminal').value.trim();
         if ((rNo || rRoute) && rDep) {
           const rInfo = parseFlightCodeDetails(rNo, 'inbound');
@@ -8558,13 +8574,17 @@
       return String((it && it.time) || '');
     }
 
-    function getExportPlaceName(it, restMap, stayMap) {
+    function getExportPlaceName(it, restMap, stayMap, dayDate = '') {
       if (!it) return '';
+      if (it.flightInfo) {
+        const fi = it.flightInfo;
+        const route = normalizeFlightRouteByDirection(fi.route, fi.direction, fi.flightNo, fi.date || dayDate);
+        if (route) return route;
+      }
       const pid = it.placeId;
       if (pid && restMap.has(pid)) return restMap.get(pid).name || '';
       if (pid && stayMap.has(pid)) return stayMap.get(pid).name || '';
       if (pid && typeof JAPAN_AIRPORTS_DB !== 'undefined' && JAPAN_AIRPORTS_DB[pid]) return JAPAN_AIRPORTS_DB[pid].name || '';
-      if (it.flightInfo && it.flightInfo.route) return it.flightInfo.route;
       return it.locationName || '';
     }
 
@@ -8587,7 +8607,7 @@
             list.push({
               direction: fi.direction === 'inbound' ? '귀국편' : '출국편',
               name: fi.flightNo || it.title || '항공편',
-              route: fi.route || '',
+              route: normalizeFlightRouteByDirection(fi.route, fi.direction, fi.flightNo, fi.date || day.dateStr),
               when: `${fi.date || day.dateStr || ''} ${(fi.departure || '')}${fi.departure && fi.arrival ? ' → ' : ''}${fi.arrival || it.time || ''}`.trim(),
               memo: [fi.terminal, it.memo].filter(Boolean).join(' · ')
             });
@@ -8599,7 +8619,7 @@
           list.push({
             direction: fl.direction === 'inbound' ? '귀국편' : '출국편',
             name: [fl.airline, fl.flightNo].filter(Boolean).join(' ') || '항공편',
-            route: `${fl.from || ''} → ${fl.to || ''}`,
+            route: normalizeFlightRouteByDirection([fl.from, fl.to].filter(Boolean).join(' → '), fl.direction, fl.flightNo, fl.date),
             when: `${fl.date || ''} ${fl.departTime || ''}~${fl.arriveTime || ''}`.trim(),
             memo: fl.memo || ''
           });
@@ -8805,7 +8825,7 @@
             } else {
               items.forEach((it, idx) => {
                 const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
-                const placeName = getExportPlaceName(it, restMap, stayMap);
+                const placeName = getExportPlaceName(it, restMap, stayMap, day.dateStr || day.date || "");
                 const jpy = Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0;
                 const krw = Math.round((jpy * rate) / 100);
                 const costText = jpy > 0 ? `¥${jpy.toLocaleString()}\n(${krw.toLocaleString()}원)` : '-';
@@ -8984,6 +9004,7 @@
         const schedRows = [
           [`${trip.name || '여행 일정'} (${trip.dateRange || ''})`],
           [`${pfLabel} · 환율 100엔=${rate}원 · 총 예상 비용 ¥${totalSchedJpy.toLocaleString()} (약 ${totalSchedKrw.toLocaleString()}원)`],
+          ...flights.map(f => [`${f.direction} · ${f.name}`, f.route, f.when]),
           [],
           ['일자', '날짜', '시간', '구분', '일정', '장소', '예약', '예산(엔)', '예산(원)', '메모']
         ];
@@ -8997,7 +9018,7 @@
               getExportItemTimeLabel(it),
               it.category || '',
               it.title || '',
-              getExportPlaceName(it, restMap, stayMap),
+              getExportPlaceName(it, restMap, stayMap, day.dateStr || day.date || ""),
               (linkedRest && linkedRest.bookingStatus) || it.bookingStatus || '',
               jpy,
               Math.round((jpy * rate) / 100),
@@ -9088,7 +9109,7 @@
         } else {
           items.forEach((it, rIdx) => {
             const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
-            const placeName = getExportPlaceName(it, restMap, stayMap);
+            const placeName = getExportPlaceName(it, restMap, stayMap, day.dateStr || day.date || "");
             const jpy = Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0;
             const krw = Math.round((jpy * rate) / 100);
             const costStr = jpy > 0 ? `¥${jpy.toLocaleString()}<br/><span style="color:#64748b;font-size:10px;">(${krw.toLocaleString()}원)</span>` : '-';
@@ -9238,7 +9259,7 @@
               }
               const linkedRest = it.placeId ? restMap.get(it.placeId) : null;
               const catStyle = getExportCategoryStyle(it.category);
-              const placeName = getExportPlaceName(it, restMap, stayMap);
+              const placeName = getExportPlaceName(it, restMap, stayMap, day.dateStr || day.date || "");
               const jpy = Number(it.costJpy) || (linkedRest ? Number(linkedRest.costJpy) : 0) || 0;
 
               // Time pill
