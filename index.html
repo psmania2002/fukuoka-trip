@@ -12,6 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.5/firebase-auth-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.5/firebase-firestore-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
     body {
@@ -1163,6 +1164,13 @@
           <i data-lucide="upload" class="w-3.5 h-3.5"></i> JSON 불러오기
           <input type="file" id="importJsonInput" accept=".json" class="hidden" />
         </label>
+      </div>
+      <div class="pt-2 border-t border-stone-100 space-y-1.5">
+        <label class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> 엑셀(.xlsx/.csv) 일정 자동 가져오기
+          <input type="file" id="importExcelInput" accept=".xlsx,.xls,.csv" class="hidden" />
+        </label>
+        <p class="text-[11px] text-slate-500">일정표·식당 예약·예산·체크리스트 시트를 자동 인식해 새 여행으로 추가합니다. 기존 여행은 유지됩니다.</p>
       </div>
       <div class="pt-2 border-t border-stone-100">
         <div class="space-y-2 pb-3"><label class="block text-xs font-semibold text-slate-700">자동 복구 백업</label><select id="recoverySnapshotSelect" class="w-full border border-stone-200 rounded-xl px-3 py-2 text-xs"></select><div class="grid grid-cols-2 gap-2"><button type="button" id="restoreSnapshotBtn" class="py-2 rounded-xl text-xs font-bold bg-sky-100 text-sky-900">선택 백업 복원</button><button type="button" id="downloadSnapshotBtn" class="py-2 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-900">선택 백업 다운로드</button></div><p id="recoveryStatus" class="text-[11px] text-slate-500"></p></div>
@@ -4176,7 +4184,8 @@
             description: '구글지도 72곳 맛집 DB를 공유하면서 별도 일정으로 자유롭게 꾸미는 두 번째 후쿠오카 여행',
             tags: ['일본', '후쿠오카', '재방문'],
             data: trip2Data
-          }
+          },
+          {"id": "trp_fukuoka_med_202704", "shareEnabled": false, "cloudKey": "trp_fukuoka_med_202704", "createdAt": 1734600000000, "name": "후쿠오카 의대동기 여행 (2027.04)", "status": "예정", "startDate": "2027-04-01", "endDate": "2027-04-04", "dateRange": "2027.04.01(목) - 2027.04.04(일) (3박 4일)", "subtitle": "4/1 단독(1인) · 4/2~4/4 의대동기 4인 · 하카타·텐진", "description": "4/1 이유진 단독 · 4/2부터 의대동기 친구 3명 합류(4인) · 하카타·텐진 중심 벚꽃·활오징어·장어·와규·스시 투어", "tags": ["일본", "후쿠오카", "의대동기", "4인여행", "벚꽃"], "data": {"cityKey": "fukuoka", "activeTab": "timetable", "activeDayId": "day1", "partyFilter": "all", "transportMode": "auto", "jpyRate": 822, "compareIds": ["r_med_kawataro", "r_med_yoshizuka", "r_med_ushio", "r_med_yamanaka"], "hotel": {"id": "stay_med_clio", "name": "호텔 클리오 코트 하카타", "address": "福岡県福岡市博多区博多駅中央街5-3 (치쿠시 출구 앞)", "lat": 33.5894, "lng": 130.4222}, "hotelStays": [{"id": "stay_med_clio", "name": "호텔 클리오 코트 하카타", "address": "福岡県福岡市博多区博多駅中央街5-3 (치쿠시 출구 앞 · 1인실 1박)", "lat": 33.5894, "lng": 130.4222, "checkInDayId": "day1", "checkInTime": "14:00", "checkOutDayId": "day2", "checkOutTime": "11:00"}, {"id": "stay_med_group4", "name": "4인 합류 숙소 (친구 예약)", "address": "하카타역 기준 임시 위치 (숙소명 확정 시 숙소 설정에서 변경)", "lat": 33.5902, "lng": 130.4207, "checkInDayId": "day2", "checkInTime": "16:15", "checkOutDayId": "day4", "checkOutTime": "10:00"}], "restaurants": [{"id": "r_med_musashi", "name": "규마부시 무사시", "category": "야키니쿠", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "구글 확인", "hours": "11:30-15:00", "openStart": 690, "openEnd": 900, "closedInfo": "화요일 휴무", "bookable": "현장대기(예약불가)", "bookingStatus": "현장대기", "costJpy": 2750, "drinks": "생맥주", "partySizes": ["1", "2", "4"], "lat": 33.5896, "lng": 130.4226, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%EA%B7%9C%EB%A7%88%EB%B6%80%EC%8B%9C+%EB%AC%B4%EC%82%AC%EC%8B%9C+%ED%95%98%EC%B9%B4%ED%83%80", "memo": "와규 덮밥 · 하카타역 치쿠시 출구 쪽 · 대기가 있을 수 있음"}, {"id": "r_med_reccoffee", "name": "REC COFFEE 하카타 마루이점", "category": "저장한 맛집·쇼핑", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "구글 확인", "hours": "10:00-21:00", "openStart": 600, "openEnd": 1260, "bookable": "예약불필요", "bookingStatus": "불필요", "costJpy": 1000, "drinks": "스페셜티 커피", "partySizes": ["1", "2", "4"], "lat": 33.5892, "lng": 130.4193, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=REC+COFFEE+%ED%95%98%EC%B9%B4%ED%83%80+%EB%A7%88%EB%A3%A8%EC%9D%B4", "memo": "하카타역 옆 KITTE 6층"}, {"id": "r_med_uogashi", "name": "스시 하카타 우오가시", "category": "스시·해산물", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "구글 확인", "hours": "11:00-21:30", "openStart": 660, "openEnd": 1290, "bookable": "현장대기(예약불가)", "bookingStatus": "현장대기", "costJpy": 4000, "drinks": "사케, 생맥주", "partySizes": ["1", "2", "4"], "lat": 33.5898, "lng": 130.4207, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%EC%8A%A4%EC%8B%9C+%ED%95%98%EC%B9%B4%ED%83%80+%EC%9A%B0%EC%98%A4%EA%B0%80%EC%8B%9C", "memo": "하카타역 B1 1번가 · 입점 20:50까지 · 대안: 하카타메시 단츄(활오징어·고마사바)"}, {"id": "r_med_ponsuke", "name": "폰스케 (하카타 데이토스)", "category": "저장한 맛집·쇼핑", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "구글 확인", "hours": "10:00-24:00", "openStart": 600, "openEnd": 1440, "bookable": "예약불필요", "bookingStatus": "불필요", "costJpy": 2500, "drinks": "규슈 사케", "partySizes": ["1", "2", "4"], "lat": 33.5896, "lng": 130.4214, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%ED%8F%B0%EC%8A%A4%EC%BC%80+%ED%95%98%EC%B9%B4%ED%83%80+%EB%8D%B0%EC%9D%B4%ED%86%A0%EC%8A%A4", "memo": "하카타 데이토스 1층 · 규슈 사케 한잔 (2차 선택)"}, {"id": "r_med_daichi", "name": "다이치노 우동 (하카타역 앞)", "category": "저장한 맛집·쇼핑", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "구글 확인", "hours": "10:00-15:30", "openStart": 600, "openEnd": 930, "bookable": "현장대기(예약불가)", "bookingStatus": "현장대기", "costJpy": 1150, "drinks": "없음", "partySizes": ["1", "2", "4"], "lat": 33.5912, "lng": 130.4184, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%EB%8B%A4%EC%9D%B4%EC%B9%98%EB%85%B8+%EC%9A%B0%EB%8F%99+%ED%95%98%EC%B9%B4%ED%83%80", "memo": "하카타역 앞 아사히빌딩 B2 · 현금만 · 예약 불가"}, {"id": "r_med_ohori", "name": "마이즈루공원(후쿠오카성터) · 오호리공원", "category": "저장한 맛집·쇼핑", "placeType": "관광", "area": "텐진·다이묘", "saved": true, "savedLists": ["의대동기 일정"], "rating": "명소", "hours": "00:00-24:00", "openStart": 0, "openEnd": 1440, "bookable": "예약불필요", "bookingStatus": "불필요", "costJpy": 0, "drinks": "스타벅스 오호리공원점", "partySizes": ["1", "2", "4"], "lat": 33.5861, "lng": 130.3764, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%EC%98%A4%ED%98%B8%EB%A6%AC%EA%B3%B5%EC%9B%90+%ED%9B%84%EC%BF%A0%EC%98%A4%EC%B9%B4", "memo": "지하철 오호리공원역 · 벚꽃 산책 및 스타벅스 오호리공원점 (07:00-21:00)"}, {"id": "r_med_kawataro", "name": "카와타로 나카스본점 (河太郎 中洲本店)", "category": "스시·해산물", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "예약 2순위", "hours": "17:30-22:00", "openStart": 1050, "openEnd": 1320, "bookable": "사전예약 권장", "bookingStatus": "예약필요", "costJpy": 9000, "drinks": "사케, 생맥주", "partySizes": ["2", "4"], "lat": 33.5919, "lng": 130.4063, "reservationUrl": "https://kawataro.jp", "bookingUrl": "https://kawataro.jp", "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%E6%B2%B3%E5%A4%AA%E9%83%8E+%E4%B8%AD%E6%B4%B2%E6%9C%AC%E5%BA%97", "memo": "활오징어·사케 · 전화 092-271-2133 / kawataro.jp · 1월 초 문의 · 저녁 서비스료 10% · 대안: 우오쿠라"}, {"id": "r_med_uokura", "name": "하카타 우오쿠라 (魚蔵 · 대안)", "category": "스시·해산물", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "대안 식당", "hours": "17:00-23:00", "openStart": 1020, "openEnd": 1380, "bookable": "온라인 예약 가능", "bookingStatus": "확인 필요", "costJpy": 8000, "drinks": "사케, 생맥주", "partySizes": ["2", "4"], "lat": 33.5906, "lng": 130.4222, "reservationUrl": "https://uokura-hakata.com", "bookingUrl": "https://uokura-hakata.com", "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%ED%95%98%EC%B9%B4%ED%83%80+%EC%9A%B0%EC%98%A4%EC%BF%A0%EB%9D%BC", "memo": "카와타로 예약 불가 시 대안 · 미야코호텔 2층 · 전화 092-433-5214"}, {"id": "r_med_yoshizuka", "name": "요시즈카 우나기야 (吉塚うなぎ屋)", "category": "스시·해산물", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "예약 1순위", "hours": "10:30-21:00", "openStart": 630, "openEnd": 1260, "bookable": "사전예약 권장", "bookingStatus": "예약필요", "costJpy": 4000, "drinks": "생맥주, 사케 (낮술)", "partySizes": ["2", "4"], "lat": 33.5928, "lng": 130.4055, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%E5%90%89%E5%A1%9A%E3%81%86%E3%81%AA%E3%81%8E%E5%B1%8B", "memo": "전화 092-271-0700 · 개인실 3개월 전(1/4 월 09:00~), 일반석 1개월 전(3/3~) · 현금만 받는다는 후기 있음"}, {"id": "r_med_kushida", "name": "구시다 신사 · 가와바타 상점가", "category": "저장한 맛집·쇼핑", "placeType": "관광", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "명소", "hours": "04:00-22:00", "openStart": 240, "openEnd": 1320, "bookable": "예약불필요", "bookingStatus": "불필요", "costJpy": 0, "drinks": "없음", "partySizes": ["1", "2", "4"], "lat": 33.593, "lng": 130.4106, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%EA%B5%AC%EC%8B%9C%EB%8B%A4+%EC%8B%A0%EC%82%AC", "memo": "나카스에서 도보권 · 가벼운 산책"}, {"id": "r_med_bluebottle", "name": "블루보틀 후쿠오카 텐진", "category": "저장한 맛집·쇼핑", "placeType": "식사", "area": "텐진·다이묘", "saved": true, "savedLists": ["의대동기 일정"], "rating": "구글 확인", "hours": "08:00-20:00", "openStart": 480, "openEnd": 1200, "bookable": "예약불필요", "bookingStatus": "불필요", "costJpy": 1000, "drinks": "드립커피", "partySizes": ["1", "2", "4"], "lat": 33.588, "lng": 130.3991, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%EB%B8%94%EB%A3%A8%EB%B3%B4%ED%8B%80+%ED%9B%84%EC%BF%A0%EC%98%A4%EC%B9%B4+%ED%85%90%EC%A7%84", "memo": "게고신사 옆 · 대기 시 포장"}, {"id": "r_med_iwataya", "name": "이와타야 · 텐진 지하상가", "category": "저장한 맛집·쇼핑", "placeType": "쇼핑", "area": "텐진·다이묘", "saved": true, "savedLists": ["의대동기 일정"], "rating": "쇼핑", "hours": "10:00-20:00", "openStart": 600, "openEnd": 1200, "bookable": "예약불필요", "bookingStatus": "불필요", "costJpy": 0, "drinks": "사케·위스키 매장", "partySizes": ["1", "2", "4"], "lat": 33.5892, "lng": 130.3976, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%EC%9D%B4%EC%99%80%ED%83%80%EC%95%BC+%ED%85%90%EC%A7%84", "memo": "텐진 사케·위스키 매장 쇼핑"}, {"id": "r_med_ushio", "name": "아카미 야키니쿠 우시오 (赤身焼肉USHIO)", "category": "야키니쿠", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "예약 3순위", "googleRating": "4.6 (289)", "hours": "17:00-23:30", "openStart": 1020, "openEnd": 1410, "bookable": "온라인 예약 가능", "bookingStatus": "예약필요", "costJpy": 13500, "drinks": "와인, 사케, 하이볼", "partySizes": ["2", "4"], "lat": 33.5844, "lng": 130.4241, "reservationUrl": "https://www.tablecheck.com/ko/akamiyakiniku-ushio", "bookingUrl": "https://www.tablecheck.com/ko/akamiyakiniku-ushio", "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%E8%B5%A4%E8%BA%AB%E7%84%BC%E8%82%89USHIO+%E5%8D%9A%E5%A4%9A", "memo": "와규 붉은살 · TableCheck 또는 전화 092-203-8929 · 1/5 이후 문의 · 서비스료 10% · 개인실/내장 제외 요청 (4名、個室をお願いします / 内臓は抜いてください)"}, {"id": "r_med_champion", "name": "야키니쿠 챔피언 JR하카타시티점 (대안)", "category": "야키니쿠", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "대안 식당", "googleRating": "4.3 (994)", "hours": "11:00-23:00", "openStart": 660, "openEnd": 1380, "bookable": "사전예약 권장", "bookingStatus": "확인 필요", "costJpy": 10000, "drinks": "생맥주, 와인", "partySizes": ["2", "4"], "lat": 33.5898, "lng": 130.4207, "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%E7%84%BC%E8%82%89%E3%83%81%E3%83%A3%E3%83%B3%E3%83%94%E3%82%AA%E3%83%B3+JR%E5%8D%9A%E5%A4%9A%E3%82%B7%E3%83%86%E3%82%A3", "memo": "우시오 예약 불가 시 대안 · 하카타역 10층 · 전화 092-409-6812 · 코스 내장 제외 변경 요청 필요"}, {"id": "r_med_yamanaka", "name": "스시 갓포 야마나카 (JR하카타시티점)", "category": "스시·해산물", "placeType": "식사", "area": "하카타 도보권", "saved": true, "savedLists": ["의대동기 일정"], "rating": "예약 4순위", "hours": "11:00-14:30", "openStart": 660, "openEnd": 870, "bookable": "사전예약 권장", "bookingStatus": "예약필요", "costJpy": 4750, "drinks": "사케, 생맥주", "partySizes": ["2", "4"], "lat": 33.5898, "lng": 130.4207, "reservationUrl": "https://sushi-yamanaka.jp", "bookingUrl": "https://sushi-yamanaka.jp", "mapsUrl": "https://www.google.com/maps/search/?api=1&query=%E9%AE%A8%E5%89%B2%E7%83%B9+%E3%82%84%E3%81%BE%E4%B8%AD+JR%E5%8D%9A%E5%A4%9A%E3%82%B7%E3%83%86%E3%82%A3", "memo": "하카타역 JR하카타시티 9층 · 전화 092-409-6688 / sushi-yamanaka.jp · 2~3월 예약 권장"}], "days": [{"id": "day1", "dateStr": "2027-04-01", "weekday": "목", "label": "4/1(목) · 1일차", "subtitle": "1인 — 혼자 하카타 (이유진 단독)", "items": [{"id": "s_med_d1_1", "time": "10:15", "partySize": "all", "placeId": "airport_fuk", "title": "출국 · 이스타항공 ZE645 (인천 T1 → 후쿠오카)", "category": "항공편", "transportMode": "auto", "bookingStatus": "예약완료", "memo": "발권 완료 · 08:45 인천 T1 출발 → 10:15 후쿠오카 도착", "flightInfo": {"direction": "outbound", "date": "2027-04-01", "flightNo": "ZE645", "departure": "08:45", "arrival": "10:15", "route": "인천(ICN) → 후쿠오카(FUK)", "terminal": "인천 T1"}}, {"id": "s_med_d1_2", "time": "10:30", "partySize": "1", "placeId": "stay_med_clio", "title": "입국 → 하카타역 → 호텔 짐 보관", "category": "이동", "transportMode": "subway", "bookingStatus": "불필요", "memo": "호텔 클리오 코트 하카타 (치쿠시 출구 앞) · 체크인은 14:00부터"}, {"id": "s_med_d1_3", "time": "11:45", "partySize": "1", "placeId": "r_med_musashi", "title": "규마부시 무사시 — 와규 덮밥", "category": "식사", "transportMode": "walk", "bookingStatus": "현장대기", "memo": "11:30–15:00 · 화요일 휴무 · 대기가 있을 수 있음"}, {"id": "s_med_d1_4", "time": "13:00", "partySize": "1", "placeId": "r_med_reccoffee", "title": "REC COFFEE 하카타 마루이점", "category": "식사", "transportMode": "walk", "bookingStatus": "불필요", "memo": "하카타역 옆 KITTE 6층 · 10:00–21:00"}, {"id": "s_stay_in_stay_med_clio", "time": "14:00", "partySize": "all", "placeId": "stay_med_clio", "title": "호텔 클리오 코트 하카타 체크인 · 휴식 · 쇼핑", "category": "숙소", "transportMode": "walk", "bookingStatus": "예약완료", "memo": "새벽 출발 피로 회복 · 요도바시 카메라 / 한큐", "isHotelAuto": true, "hotelStayId": "stay_med_clio"}, {"id": "s_med_d1_6", "time": "18:00", "partySize": "1", "placeId": "r_med_uogashi", "title": "스시 하카타 우오가시", "category": "식사", "transportMode": "walk", "bookingStatus": "현장대기", "memo": "하카타역 B1 1번가 · 11:00–21:30(입점 20:50) · 대안: 하카타메시 단츄"}, {"id": "s_med_d1_7", "time": "20:00", "partySize": "1", "placeId": "r_med_ponsuke", "title": "폰스케 — 규슈 사케 한잔 (2차)", "category": "식사", "transportMode": "walk", "bookingStatus": "불필요", "memo": "하카타 데이토스 1층 · 10:00–24:00 · 선택"}]}, {"id": "day2", "dateStr": "2027-04-02", "weekday": "금", "label": "4/2(금) · 2일차", "subtitle": "4인 — 친구 3명 합류 · 벚꽃 · 활오징어", "items": [{"id": "s_stay_out_stay_med_clio", "time": "11:00", "partySize": "all", "placeId": "stay_med_clio", "title": "호텔 클리오 코트 하카타 체크아웃", "category": "숙소", "transportMode": "walk", "bookingStatus": "불필요", "memo": "느긋한 아침 후 11:00까지 1인실 체크아웃 · 짐은 프런트 보관", "isHotelAuto": true, "hotelStayId": "stay_med_clio"}, {"id": "s_med_d2_2", "time": "12:00", "partySize": "4", "placeId": "stay_med_clio", "title": "의대동기 친구 3명과 합류", "category": "이동", "transportMode": "walk", "bookingStatus": "확인 필요", "memo": "호텔 로비 또는 하카타역 · 친구들 항공편 도착 시각 확인 후 조정"}, {"id": "s_med_d2_3", "time": "12:15", "partySize": "4", "placeId": "r_med_daichi", "title": "다이치노 우동 (점심)", "category": "식사", "transportMode": "walk", "bookingStatus": "현장대기", "memo": "하카타역 앞 아사히빌딩 B2 · 10:00–15:30 · 현금만 · 예약 불가"}, {"id": "s_med_d2_4", "time": "13:30", "partySize": "4", "placeId": "r_med_ohori", "title": "마이즈루공원(후쿠오카성터) 벚꽃 → 오호리공원 산책", "category": "관광", "transportMode": "subway", "bookingStatus": "불필요", "memo": "지하철 오호리공원역 · 벚꽃철 토요일보다 금요일이 덜 붐빔"}, {"id": "s_med_d2_5", "time": "15:30", "partySize": "4", "placeId": "r_med_ohori", "title": "스타벅스 오호리공원점", "category": "식사", "transportMode": "walk", "bookingStatus": "불필요", "memo": "오호리공원 호숫가 · 07:00–21:00"}, {"id": "s_stay_in_stay_med_group4", "time": "16:15", "partySize": "all", "placeId": "stay_med_group4", "title": "4인 숙소 체크인 · 휴식", "category": "숙소", "transportMode": "taxi", "bookingStatus": "예약완료", "memo": "친구가 예약한 숙소 · 4/2–4/4 2박", "isHotelAuto": true, "hotelStayId": "stay_med_group4"}, {"id": "s_med_d2_7", "time": "18:00", "partySize": "4", "placeId": "r_med_kawataro", "title": "카와타로 나카스본점 — 활오징어 · 사케", "category": "식사", "transportMode": "taxi", "bookingStatus": "예약필요", "memo": "★ 예약 필요(092-271-2133 / kawataro.jp) · 택시 약 5분 · 대안: 우오쿠라"}, {"id": "s_med_d2_8", "time": "20:30", "partySize": "4", "placeId": "", "title": "나카스·하루요시에서 가볍게 2차", "category": "식사", "transportMode": "walk", "bookingStatus": "불필요", "memo": "현장 선택 · 무리하면 숙소로"}]}, {"id": "day3", "dateStr": "2027-04-03", "weekday": "토", "label": "4/3(토) · 3일차", "subtitle": "4인 — 장어 · 텐진 · 야키니쿠", "items": [{"id": "s_med_d3_1", "time": "10:30", "partySize": "4", "placeId": "r_med_yoshizuka", "title": "요시즈카 우나기야 — 장어 + 낮술", "category": "식사", "transportMode": "taxi", "bookingStatus": "예약필요", "memo": "★ 전화 예약(092-271-0700) · 현금만 받는다는 후기 있음 · 아점 겸용"}, {"id": "s_med_d3_2", "time": "12:15", "partySize": "4", "placeId": "r_med_kushida", "title": "구시다 신사 · 가와바타 상점가", "category": "관광", "transportMode": "walk", "bookingStatus": "불필요", "memo": "나카스에서 도보권 · 가벼운 산책"}, {"id": "s_med_d3_3", "time": "13:30", "partySize": "4", "placeId": "r_med_bluebottle", "title": "블루보틀 후쿠오카 텐진", "category": "식사", "transportMode": "subway", "bookingStatus": "불필요", "memo": "게고신사 옆 · 08:00–20:00 · 대기 시 포장"}, {"id": "s_med_d3_4", "time": "14:30", "partySize": "4", "placeId": "r_med_iwataya", "title": "이와타야 · 텐진 지하상가 쇼핑", "category": "쇼핑", "transportMode": "walk", "bookingStatus": "불필요", "memo": "사케·위스키 매장"}, {"id": "s_med_d3_5", "time": "16:00", "partySize": "4", "placeId": "stay_med_group4", "title": "숙소 휴식", "category": "숙소", "transportMode": "subway", "bookingStatus": "불필요", "memo": "저녁 전 휴식"}, {"id": "s_med_d3_6", "time": "18:30", "partySize": "4", "placeId": "r_med_ushio", "title": "아카미 야키니쿠 우시오 — 와규 붉은살", "category": "식사", "transportMode": "walk", "bookingStatus": "예약필요", "memo": "★ 예약 필요(TableCheck / 092-203-8929) · 개인실·내장 제외 요청 · 대안: 야키니쿠 챔피언"}, {"id": "s_med_d3_7", "time": "20:45", "partySize": "4", "placeId": "", "title": "하카타역 주변 이자카야 또는 숙소 2차", "category": "식사", "transportMode": "walk", "bookingStatus": "불필요", "memo": "현장 선택"}]}, {"id": "day4", "dateStr": "2027-04-04", "weekday": "일", "label": "4/4(일) · 4일차", "subtitle": "4인 — 스시 · 귀국", "items": [{"id": "s_stay_out_stay_med_group4", "time": "10:00", "partySize": "all", "placeId": "stay_med_group4", "title": "4인 숙소 체크아웃 · 짐 보관", "category": "숙소", "transportMode": "walk", "bookingStatus": "불필요", "memo": "숙소 체크아웃 시각은 예약한 친구에게 확인", "isHotelAuto": true, "hotelStayId": "stay_med_group4"}, {"id": "s_med_d4_2", "time": "11:00", "partySize": "4", "placeId": "r_med_yamanaka", "title": "스시 갓포 야마나카 (점심)", "category": "식사", "transportMode": "walk", "bookingStatus": "예약필요", "memo": "★ 예약 권장(092-409-6688 / sushi-yamanaka.jp) · JR하카타시티 9층 · 11:00–14:30"}, {"id": "s_med_d4_3", "time": "12:15", "partySize": "4", "placeId": "r_med_yamanaka", "title": "기념품 쇼핑 → 짐 찾기", "category": "쇼핑", "transportMode": "walk", "bookingStatus": "불필요", "memo": "한큐 · 아뮤플라자 · 데이토스"}, {"id": "s_med_d4_4", "time": "13:15", "partySize": "4", "placeId": "airport_fuk", "title": "하카타역 → 후쿠오카공항 국제선 이동", "category": "이동", "transportMode": "taxi", "bookingStatus": "불필요", "memo": "택시 또는 버스 · 짐이 많으면 택시 2대"}, {"id": "s_med_d4_5", "time": "16:25", "partySize": "all", "placeId": "airport_fuk", "title": "입국·귀국 · 대한항공 KE780 (후쿠오카 → 인천 T2)", "category": "항공편", "transportMode": "auto", "bookingStatus": "예약완료", "memo": "이유진 발권됨 · 16:25 후쿠오카 출발 → 18:05 인천 T2 도착 (친구들은 각자 항공편)", "flightInfo": {"direction": "inbound", "date": "2027-04-04", "flightNo": "KE780", "departure": "16:25", "arrival": "18:05", "route": "후쿠오카(FUK) → 인천(ICN)", "terminal": "인천 T2"}}]}], "checklist": [{"id": "c_med_1", "category": "예약", "text": "[1월 초] 친구 3명 항공편 도착·출발 시각 받기 (늦으면 4/2 점심·산책 조정)", "done": false}, {"id": "c_med_2", "category": "예약", "text": "[1/4(월) 09:00~] 요시즈카 우나기야 개인실 전화 예약 (092-271-0700 · 4名、個室をお願いします)", "done": false}, {"id": "c_med_3", "category": "예약", "text": "[1/4(월)~] 카와타로 나카스본점 예약 (4/2 18:00 4명 · 092-271-2133 / kawataro.jp)", "done": false}, {"id": "c_med_4", "category": "예약", "text": "[1/5(화)~] 아카미 야키니쿠 우시오 예약 (4/3 18:30 4명 개인실 · 内臓は抜いてください)", "done": false}, {"id": "c_med_5", "category": "예약", "text": "[2~3월] 스시 갓포 야마나카 예약 (4/4 11:00 4명 · 092-409-6688)", "done": false}, {"id": "c_med_6", "category": "예약", "text": "[3/3(수)] 요시즈카 개인실 미확보 시 일반석 예약 (최대 4명)", "done": false}, {"id": "c_med_7", "category": "예약", "text": "[3월 중순] 식당 영업시간·4월 임시휴무 재확인", "done": false}, {"id": "c_med_8", "category": "준비물", "text": "[3월 하순] 벚꽃 개화·날씨 확인 (우천 시 4/2 오후 구시다 신사·캐널시티 변경)", "done": false}, {"id": "c_med_9", "category": "이동·통신", "text": "[출발 전] Visit Japan Web 등록 및 온라인 체크인 (4명 각자)", "done": false}, {"id": "c_med_10", "category": "결제·환전", "text": "[출발 전] 엔화 현금 준비 (다이치노 우동·요시즈카 현금 결제 대비)", "done": false}, {"id": "c_med_11", "category": "준비물", "text": "[출발 전] 얇은 재킷, 편한 신발 준비", "done": false}]}}
         ]
       };
     }
@@ -8142,6 +8151,277 @@
     });
 
     document.getElementById('exportJsonBtn').addEventListener('click',()=>{downloadArchive(archive,'yujin_all_trips_backup_'+new Date().toISOString().slice(0,10)+'.json');showToast('전체 여행 JSON 백업을 내려받았습니다.');});
+    function parseExcelWorkbookToTrip(wb, filename = '엑셀 여행') {
+      const sheetNames = wb.SheetNames || [];
+      const schedSheetName = sheetNames.find(n => /일정|schedule|itinerary/i.test(n)) || sheetNames[0];
+      const bookSheetName = sheetNames.find(n => /식당|예약|restaurant|booking/i.test(n));
+      const budgetSheetName = sheetNames.find(n => /예산|비용|budget|cost/i.test(n));
+      const checkSheetName = sheetNames.find(n => /체크|준비|할\s*일|checklist/i.test(n));
+
+      const toRows = name => name && wb.Sheets[name] ? XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' }) : [];
+      const schedRows = toRows(schedSheetName);
+      const bookRows = toRows(bookSheetName);
+      const budgetRows = toRows(budgetSheetName);
+      const checkRows = toRows(checkSheetName);
+
+      // Detect trip title, subtitle, year & city
+      let tripName = String((schedRows[0] && schedRows[0][0]) || filename.replace(/\.(xlsx|xls|csv)$/i, '')).trim();
+      let tripSubtitle = String((schedRows[1] && schedRows[1][0]) || '').trim();
+      const fullHeaderText = `${tripName} ${tripSubtitle} ${filename}`;
+      const yearM = fullHeaderText.match(/(20\d{2})/);
+      const baseYear = yearM ? parseInt(yearM[1], 10) : new Date().getFullYear();
+
+      // Detect city preset
+      let tmplKey = 'fukuoka_blank';
+      if (/도쿄|tokyo/i.test(fullHeaderText)) tmplKey = 'tokyo_blank';
+      else if (/오사카|osaka/i.test(fullHeaderText)) tmplKey = 'osaka_blank';
+      else if (/교토|kyoto/i.test(fullHeaderText)) tmplKey = 'kyoto_blank';
+      else if (/삿포로|홋카이도|sapporo/i.test(fullHeaderText)) tmplKey = 'sapporo_blank';
+      else if (/오키나와|나하|okinawa/i.test(fullHeaderText)) tmplKey = 'okinawa_blank';
+      else if (/나고야|nagoya/i.test(fullHeaderText)) tmplKey = 'nagoya_blank';
+      else if (/구마모토|유후인|벳푸/i.test(fullHeaderText)) tmplKey = 'kumamoto_blank';
+      else if (/마쓰야마|시코쿠|다카마쓰|히로시마/i.test(fullHeaderText)) tmplKey = 'matsuyama_blank';
+      else if (!/후쿠오카|하카타|fukuoka/i.test(fullHeaderText)) tmplKey = 'japan_custom';
+
+      const data = createTripDataFromTemplate(tmplKey);
+      data.days = [];
+      data.restaurants = [];
+      data.checklist = [];
+
+      // Parse exchange rate & budget costs from budget sheet
+      const costByKeyword = [];
+      budgetRows.forEach(row => {
+        const c0 = String(row[0] || '').trim();
+        if (/환율/.test(c0)) {
+          const rate = parseFloat(String(row[1] || '').replace(/[^\d.]/g, ''));
+          if (rate >= 500 && rate <= 1500) data.jpyRate = Math.round(rate);
+        }
+        const minV = parseFloat(String(row[1] || '').replace(/[^\d.]/g, ''));
+        const maxV = parseFloat(String(row[2] || '').replace(/[^\d.]/g, ''));
+        if (c0 && Number.isFinite(minV) && minV >= 300 && !/합계|총합|교통|숙박세/.test(c0)) {
+          const avg = Number.isFinite(maxV) && maxV >= minV ? Math.round((minV + maxV) / 2) : Math.round(minV);
+          const cleanKey = c0.replace(/^[\d\/]+\s*(?:점심|저녁|아점|커피|2차)\s*[-—–]?\s*/, '').trim();
+          if (cleanKey.length >= 2) costByKeyword.push({ key: cleanKey, cost: avg });
+        }
+      });
+
+      // Parse restaurants from booking sheet
+      const mapCat = (rawCat, text) => {
+        if (/항공|비행/i.test(rawCat)) return '항공편';
+        if (/숙소|체크인|체크아웃|휴식/i.test(rawCat)) return '숙소';
+        if (/쇼핑/i.test(rawCat)) return '쇼핑';
+        if (/관광|산책|벚꽃/i.test(rawCat)) return '관광';
+        if (/이동|합류/i.test(rawCat)) return '이동';
+        return '식사';
+      };
+      bookRows.forEach((row, idx) => {
+        if (idx < 2) return;
+        const orderCell = String(row[0] || '').trim();
+        const nameCell = String(row[3] || '').trim();
+        if (!nameCell || !/^(?:\d+|대안)$/.test(orderCell)) return;
+        const cleanName = nameCell.split('/')[0].trim();
+        const method = String(row[5] || '').trim();
+        const cond = String(row[6] || '').trim();
+        const statusRaw = String(row[7] || '').trim();
+        const urlM = method.match(/(https?:\/\/\S+|[a-z0-9.-]+\.(?:jp|com|net|kr)\S*)/i);
+        const resUrl = urlM ? (urlM[1].startsWith('http') ? urlM[1] : 'https://' + urlM[1]) : '';
+        const matchedCost = costByKeyword.find(c => cleanName.includes(c.key) || c.key.includes(cleanName.slice(0, 3)));
+        const parsedCat = parseRestaurantInputText(nameCell + ' ' + cond);
+        data.restaurants.push({
+          id: generateShareKey('r'),
+          name: nameCell,
+          category: parsedCat.category || '저장한 맛집·쇼핑',
+          placeType: '식사',
+          area: parsedCat.area || '기타 권역',
+          saved: true,
+          savedLists: ['엑셀 가져오기'],
+          rating: orderCell === '대안' ? '대안 식당' : `예약 ${orderCell}순위`,
+          hours: parsedCat.hours || '영업시간 확인 필요',
+          ...parseOpeningHours(parsedCat.hours || ''),
+          bookable: '사전예약 권장',
+          bookingStatus: /완료/.test(statusRaw) ? '예약완료' : (/미예약|필요/.test(statusRaw) ? '예약필요' : '확인 필요'),
+          bookingUrl: cleanUrl(resUrl),
+          reservationUrl: cleanUrl(resUrl),
+          mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanName + ' ' + (JAPAN_CITY_CONFIG[data.cityKey]?.nameKo || '일본'))}`,
+          costJpy: matchedCost ? matchedCost.cost : 4000,
+          drinks: '확인 필요',
+          partySizes: ['1', '2', '4'],
+          lat: null, lng: null, locationUnverified: true,
+          memo: [method, cond, String(row[8] || '').trim()].filter(Boolean).join(' · ')
+        });
+      });
+
+      // Parse schedule sheet rows
+      let currentDay = null;
+      let currentParty = 'all';
+      let dayCounter = 0;
+      const wdNames = ['일', '월', '화', '수', '목', '금', '토'];
+      schedRows.forEach((row, rIdx) => {
+        const c0 = String(row[0] || '').trim();
+        const c1 = String(row[1] || '').trim();
+        const c2 = String(row[2] || '').trim();
+        const c3 = String(row[3] || '').trim();
+        const c4 = String(row[4] || '').trim();
+        if (!c0 && !c2) return;
+        if (rIdx <= 2 && /시간|구분|일정/.test(c0 + c1 + c2)) return;
+        if (/영업시간은|★는 예약/.test(c0)) return;
+
+        // Detect Day header row e.g. "1일차 4/1(목) 1인 — 혼자 하카타"
+        const dayHeaderM = c0.match(/(?:(\d+)\s*일차|Day\s*(\d+))[\s\S]*?(?:(\d{1,2})\s*[\/.\-월]\s*(\d{1,2}))?/i);
+        if (dayHeaderM && !c1 && !c2) {
+          dayCounter++;
+          const mo = dayHeaderM[3] ? parseInt(dayHeaderM[3], 10) : null;
+          const dy = dayHeaderM[4] ? parseInt(dayHeaderM[4], 10) : null;
+          let dateStr = '';
+          let wd = '';
+          if (mo && dy) {
+            dateStr = `${baseYear}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+            const dt = parseIsoDateLocal(dateStr);
+            wd = dt ? wdNames[dt.getDay()] : '';
+          }
+          const partyM = c0.match(/(\d)\s*인/);
+          currentParty = partyM && ['1', '2', '4'].includes(partyM[1]) ? partyM[1] : 'all';
+          const subM = c0.split(/[—–-]/);
+          currentDay = {
+            id: `day${dayCounter}`,
+            dateStr,
+            weekday: wd,
+            label: dateStr ? `${mo}/${dy}(${wd}) · ${dayCounter}일차` : `Day ${dayCounter}`,
+            subtitle: subM.length > 1 ? subM.slice(1).join(' - ').trim() : c0,
+            items: []
+          };
+          data.days.push(currentDay);
+          return;
+        }
+
+        if (!currentDay && c2) {
+          dayCounter = 1;
+          currentDay = { id: 'day1', dateStr: '', weekday: '', label: 'Day 1', subtitle: '1일차 일정', items: [] };
+          data.days.push(currentDay);
+        }
+        if (!currentDay || !c2) return;
+
+        // Extract time(s)
+        const times = [...c0.matchAll(/(\d{1,2}):(\d{2})/g)].map(m => `${String(parseInt(m[1], 10)).padStart(2, '0')}:${m[2]}`);
+        const cat = mapCat(c1, c2 + ' ' + c3);
+        let itemTime = times[0] || (/오전/.test(c0) ? '09:30' : (/오후/.test(c0) ? '14:00' : '12:00'));
+        let flightInfo = null;
+        let placeId = '';
+        const combinedText = `${c2} ${c3} ${c4}`;
+
+        if (cat === '항공편') {
+          const parsedLegs = parseFlightReservationText(`${c0} ${c2} ${c3} ${c4}`);
+          const leg = parsedLegs[0];
+          const isInbound = leg ? leg.direction === 'inbound' : (/후쿠오카\s*[→\-]|귀국|입국/.test(combinedText));
+          const depT = times[0] || (leg && leg.departure) || itemTime;
+          const arrT = times[1] || (leg && leg.arrival) || '';
+          itemTime = isInbound ? depT : (arrT || depT);
+          placeId = detectAirportPlaceIdFromRoute(combinedText) || (JAPAN_CITY_CONFIG[data.cityKey]?.airportIds?.[0] || 'airport_fuk');
+          flightInfo = {
+            direction: isInbound ? 'inbound' : 'outbound',
+            date: currentDay.dateStr || '',
+            flightNo: (leg && leg.flightNo) || (combinedText.match(/\b([A-Z0-9]{2}\d{2,4})\b/)?.[1] || ''),
+            departure: depT,
+            arrival: arrT,
+            route: (leg && leg.route) || c2,
+            terminal: (leg && leg.terminal) || c3
+          };
+        } else {
+          // Match restaurant from booking sheet if any
+          const matchedRest = data.restaurants.find(r => {
+            const base = r.name.split('/')[0].trim();
+            return c2.includes(base) || base.includes(c2.split(/[—–-]/)[0].trim());
+          });
+          if (matchedRest) placeId = matchedRest.id;
+        }
+
+        const bookingStatus = /발권\s*완료|예약\s*완료|확정/.test(c4) ? '예약완료'
+          : (/★|예약\s*필요|예약\s*권장|전화\s*예약/.test(c4) ? '예약필요'
+          : (/예약\s*불가|대기/.test(c4) ? '현장대기' : '불필요'));
+
+        currentDay.items.push({
+          id: generateShareKey('s'),
+          time: itemTime,
+          partySize: cat === '항공편' ? 'all' : currentParty,
+          placeId,
+          title: c2,
+          category: cat,
+          transportMode: /택시/.test(c3 + c4) ? 'taxi' : (/지하철/.test(c3 + c4) ? 'subway' : (/도보/.test(c3 + c4) ? 'walk' : 'auto')),
+          bookingStatus,
+          memo: [c3, c4].filter(Boolean).join(' · '),
+          flightInfo
+        });
+      });
+
+      // Parse checklist sheet
+      let inTodo = false;
+      checkRows.forEach(row => {
+        const c0 = String(row[0] || '').trim();
+        const c1 = String(row[1] || '').trim();
+        const c2 = String(row[2] || '').trim();
+        const c3 = String(row[3] || '').trim();
+        if (/^할\s*일$/.test(c0)) { inTodo = true; return; }
+        if (inTodo && /^시점$/.test(c0)) return;
+        if (inTodo && c1) {
+          data.checklist.push({
+            id: generateShareKey('c'),
+            category: /예약/.test(c1) ? '예약' : (/현금|엔화|환전/.test(c1) ? '결제·환전' : (/체크인|Visit Japan/.test(c1) ? '이동·통신' : '준비물')),
+            text: `${c0 ? '[' + c0 + '] ' : ''}${c1}${c3 ? ' (' + c3 + ')' : ''}`,
+            done: /완료/.test(c2) && !/미완료/.test(c2)
+          });
+        }
+      });
+
+      const validDates = data.days.map(d => d.dateStr).filter(Boolean).sort();
+      const startDate = validDates[0] || toIsoDateStr(new Date());
+      const endDate = validDates[validDates.length - 1] || startDate;
+      return {
+        id: generateShareKey('trp'),
+        cloudKey: generateShareKey('share'),
+        shareEnabled: false,
+        createdAt: Date.now(),
+        name: tripName || '엑셀 가져오기 여행',
+        status: '예정',
+        startDate,
+        endDate,
+        dateRange: formatTripDateRangeText(startDate, endDate),
+        subtitle: tripSubtitle || `${data.days.length}일 일정`,
+        description: `${filename}에서 자동 가져온 여행 일정`,
+        tags: ['일본', JAPAN_CITY_CONFIG[data.cityKey]?.nameKo || '일본', '엑셀가져오기'],
+        data
+      };
+    }
+
+    document.getElementById('importExcelInput').addEventListener('change', async e => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        showToast('엑셀 읽기 라이브러리가 아직 로드되지 않았습니다. 잠시 후 다시 시도해 주세요.');
+        return;
+      }
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const newTrip = parseExcelWorkbookToTrip(wb, file.name);
+        if (!newTrip.data.days.length) {
+          showToast('엑셀에서 일정 행을 찾지 못했습니다. 첫 번째 시트 형식을 확인해 주세요.');
+          return;
+        }
+        if (!backupArchive('엑셀 가져오기 전')) return;
+        syncTripDaysFromDates(newTrip);
+        archive.trips.unshift(normalizeTrip(newTrip));
+        archive.activeTripId = newTrip.id;
+        archive.screen = 'trip';
+        closeModal('dataModal');
+        renderAll();
+        showToast(`✅ '${newTrip.name}' 엑셀 일정을 새 여행으로 추가했습니다! (${newTrip.data.days.length}일 · 일정 ${newTrip.data.days.reduce((a, d) => a + d.items.length, 0)}건)`);
+      } catch (err) {
+        console.error('Excel import error:', err);
+        showToast('엑셀 파일을 읽는 중 오류가 발생했습니다. .xlsx 또는 .csv 파일인지 확인해 주세요.');
+      }
+    });
+
     document.getElementById('importJsonInput').addEventListener('change',async e=>{
       const file=e.target.files[0];e.target.value='';if(!file)return;
       try{const parsed=JSON.parse(await file.text());
